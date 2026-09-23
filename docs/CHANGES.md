@@ -22,6 +22,45 @@ Feeds [`CHANGELOG.md`](../CHANGELOG.md) at release time — see [`guides/RELEASI
 
 ---
 
+## 2026-09-14 — Responsive verification pass + EnrollmentFormPage crash fix
+
+- **Branch:** claude/trackme-audit-continuation-mhff9p
+- **Modules touched:** none dedicated — `docs/redesign/`, `src/layout/AppShell.jsx` (unchanged,
+  verified), `src/pages/EnrollmentFormPage.jsx`
+- **What changed:**
+  - Fixed `EnrollmentFormPage` crashing to the `ErrorBoundary` on every render: it called
+    `useBlocker()` unconditionally, which requires a React Router data router, but `main.jsx` uses
+    plain `BrowserRouter`. Removed the in-app route-change guard and its `ConfirmDialog`; kept the
+    existing `beforeunload` tab-close warning.
+  - Live-browser-verified `docs/redesign/04-VERIFICATION-CHECKLIST.md` §E (previously all
+    unticked despite `PROGRESS.md` claiming CP 6.3 fully passed): mobile drawer open/focus-trap/
+    Escape, desktop sidebar collapse, zero horizontal scroll at 375/768/1280px, global focus-ring
+    and `prefers-reduced-motion` handling. See `PROGRESS.md`'s 2026-09-14 findings for exact scope
+    (a full page-by-page pass of the ~20 already-responsive pages is still open).
+  - Confirmed the 9 other pages previously flagged as "no responsive classes" already render
+    correctly at mobile/tablet widths — they're single-column card stacks that never needed
+    `sm:/md:` classes.
+  - Moved `todos/active/016-a11y-responsive-pass.md` to `todos/complete/`; corrected its stale
+    "shell is desktop-only" body text and fixed its completion test (`todo-016.sh` grepped for the
+    old MUI `variant="temporary"` Drawer prop, which no longer exists post-Radix-Sheet migration).
+- **Why:** `docs/redesign/PROGRESS.md` marked CP 6.3 ("full verification checklist run") done, but
+  the checklist itself was entirely unticked — a stale-status audit requested verifying this before
+  trusting it further.
+- **Contract impact:** none
+- **Tests:** added `e2e/responsive.spec.ts` (shell breakpoints, focus trap, no-horizontal-scroll,
+  and an explicit EnrollmentFormPage crash regression); updated
+  `src/pages/__tests__/EnrollmentFormPage.test.jsx` to drop the `useBlocker` mock that had hidden
+  the crash from `npm test`. `npm test` (779/779) and `npm run lint` (0 errors) green.
+- **Docs updated:** `docs/redesign/04-VERIFICATION-CHECKLIST.md`, `docs/redesign/PROGRESS.md`,
+  `docs/TESTING_GUIDE.md`, `todos/active/016-*.md` → `todos/complete/`
+- **Follow-ups / known issues:** `docs/redesign/04-VERIFICATION-CHECKLIST.md` §A/B/C/D/F/G still
+  fully unverified; §E's "every page in both themes" and "tables usable with real data" sub-items
+  still need a full pass. Separately (pre-existing, unrelated): `e2e/custom-routes.spec.ts` times
+  out navigating to `/manager/buses`, a stale route from before the Bus→Vehicle rename — the real
+  route is `/manager/vehicles`. Not fixed here (out of scope for this session).
+
+---
+
 ## 2026-09-14 — Root path (`/`) redirects to the dashboard instead of 404
 
 - **Branch:** main

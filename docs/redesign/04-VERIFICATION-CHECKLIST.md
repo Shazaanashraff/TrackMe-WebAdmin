@@ -51,10 +51,25 @@ For EACH of the 12 pages:
 
 ## E. Both themes, all breakpoints
 
-- [ ] Every page audited in light AND dark (contrast, invisible-box class of bugs)
-- [ ] 375px / 768px / 1280px: no horizontal scroll; sidebar collapses; tables usable
-- [ ] Focus ring visible on every interactive element; dialogs trap focus; ESC closes
-- [ ] `prefers-reduced-motion`: no pulses/transitions
+- [ ] Every page audited in light AND dark (contrast, invisible-box class of bugs) — **partial**:
+  AppShell + Dashboard/Settings/EnrollmentForm verified live in both themes (2026-09-14, see
+  PROGRESS.md findings). The other ~20 pages are not yet re-checked in light mode specifically —
+  remaining scope, not a known failure.
+- [ ] 375px / 768px / 1280px: no horizontal scroll; sidebar collapses; tables usable — **partial**:
+  sidebar collapse/drawer verified live at all three breakpoints (2026-09-14); no-horizontal-scroll
+  verified live for the shell + the 10 pages that had zero responsive classes (now 11, after the
+  EnrollmentFormPage crash fix — see Findings). "Tables usable with real data" not exercised (every
+  page hit its network-error state during this pass, so no table actually rendered populated rows).
+  The pages that already carried `sm:/md:` classes before this session were not re-audited here.
+- [x] Focus ring visible on every interactive element; dialogs trap focus; ESC closes — global
+  `:focus-visible { outline: 2px solid var(--ring) }` (src/index.css) confirmed live with real
+  keyboard `Tab` presses (not scripted `.focus()`, which doesn't trigger `:focus-visible`); the
+  mobile nav Sheet traps focus (10 Tabs cycled back inside it) and `Escape` closes it — done:
+  2026-09-14
+- [x] `prefers-reduced-motion`: no pulses/transitions — global, unconditional
+  `@media (prefers-reduced-motion: reduce)` rule in src/index.css zeroes every
+  animation/transition duration with `!important`; verified by source inspection (no per-component
+  override found) — done: 2026-09-14
 
 ## F. Tests & tooling
 

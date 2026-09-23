@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Save } from 'lucide-react';
 import { toast } from 'sonner';
-import { useBlocker, useOutletContext } from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import { PageHeader } from '@/components/shared/page-header';
 import { OfflineCard } from '@/components/shared/offline-card';
 import { StaleChip } from '@/components/shared/stale-chip';
@@ -11,7 +11,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 import { useEnrollmentSchema, useOrganizations, useSaveEnrollmentSchema } from '@/hooks/use-enrollment-schema';
 
@@ -43,13 +42,9 @@ export function EnrollmentFormPage() {
     }
   }, [schemaQ.data]);
 
-  // Warn before a route change (useBlocker) or a tab close/reload (beforeunload)
-  // drops unsaved edits.
-  const blocker = useBlocker(useCallback(
-    ({ currentLocation, nextLocation }) => isDirty && currentLocation.pathname !== nextLocation.pathname,
-    [isDirty],
-  ));
-
+  // Warn before a tab close/reload drops unsaved edits. In-app route-change
+  // blocking would need useBlocker, which requires a data router — this app
+  // is wired with plain BrowserRouter (main.jsx), so that's not available here.
   useEffect(() => {
     if (!isDirty) return undefined;
     const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
@@ -150,16 +145,6 @@ export function EnrollmentFormPage() {
           </CardContent>
         </Card>
       ) : null}
-
-      <ConfirmDialog
-        open={blocker.state === 'blocked'}
-        onOpenChange={(open) => { if (!open && blocker.state === 'blocked') blocker.reset(); }}
-        title="Leave without saving?"
-        description="You have unsaved changes to this enrollment form. They'll be lost if you leave now."
-        confirmLabel="Leave"
-        destructive
-        onConfirm={() => blocker.proceed?.()}
-      />
     </div>
   );
 }

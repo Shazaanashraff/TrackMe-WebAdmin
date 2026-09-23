@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 vi.mock('react-router-dom', async (importActual) => ({
   ...(await importActual()),
   useOutletContext: () => ({ user: { role: 'manager' } }),
-  useBlocker: () => ({ state: 'unblocked', proceed: vi.fn(), reset: vi.fn() }),
 }));
 
 vi.mock('@/hooks/use-enrollment-schema', () => ({
