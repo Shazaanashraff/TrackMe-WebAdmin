@@ -167,8 +167,9 @@ export function AppReleasesPage() {
         <CardHeader>
           <CardTitle className="text-base">Register Release</CardTitle>
           <CardDescription>
-            Download URL can be a path like <code>/downloads/driver-app-1.0.0.apk</code> for a file
-            committed into <code>public/downloads/</code>, or a full URL for iOS/TestFlight.
+            Download URL is the full link to the build: for Android, the APK attached to a GitHub
+            Release (e.g. <code>https://github.com/Shazaanashraff/TrackMe-WebAdmin/releases/download/apps-v1.0.0/pingo-driver-1.0.0.apk</code>);
+            for iOS, the TestFlight link. Don't commit APKs into <code>public/downloads/</code> — they exceed GitHub's file size limit.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -207,7 +208,7 @@ export function AppReleasesPage() {
                 id="release-download-url"
                 value={form.downloadUrl}
                 onChange={setField('downloadUrl')}
-                placeholder="/downloads/driver-app-1.0.0.apk"
+                placeholder="https://github.com/…/releases/download/apps-v1.0.0/pingo-driver-1.0.0.apk"
               />
             </div>
 
