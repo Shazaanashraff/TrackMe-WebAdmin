@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 
 export function NotFoundPage({ role }) {
   const navigate = useNavigate();
-  const home = role === 'admin' ? '/manager/dashboard' : '/dashboard';
+  const home = role === 'admin' ? '/manager/dashboard' : '/admin/dashboard';
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6 text-center px-4">

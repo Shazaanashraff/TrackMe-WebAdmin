@@ -244,7 +244,7 @@ export function ManagersPage() {
         return (
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" onClick={() => navigate(`/operations?managerId=${row._id}`)}>
+              <Button size="sm" variant="ghost" onClick={() => navigate(`/admin/operations?managerId=${row._id}`)}>
                 View
               </Button>
               <Button

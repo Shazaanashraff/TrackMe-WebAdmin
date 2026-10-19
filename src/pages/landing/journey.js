@@ -7,7 +7,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 /** The sections that are stops on the route, in page order. */
 export const STOPS = [
   { id: 'top', label: 'Start' },
-  { id: 'what', label: 'Why TrackMe' },
+  { id: 'what', label: 'Why Pingo' },
   { id: 'how-it-works', label: 'How it works' },
   { id: 'join', label: 'Get the app' },
 ];

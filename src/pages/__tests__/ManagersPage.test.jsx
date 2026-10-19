@@ -450,7 +450,7 @@ describe('ManagersPage', () => {
     const { user } = setup();
     const viewBtns = screen.getAllByRole('button', { name: /view/i });
     await user.click(viewBtns[0]);
-    expect(mockNavigate).toHaveBeenCalledWith('/operations?managerId=m1');
+    expect(mockNavigate).toHaveBeenCalledWith('/admin/operations?managerId=m1');
   });
 
   describe('offline (Offline & Caching Audit §7)', () => {

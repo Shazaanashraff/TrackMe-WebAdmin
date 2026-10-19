@@ -19,7 +19,7 @@ export const DRIVER_INTEREST_ENDPOINT = null;
 export const PRIVACY_URL = 'https://shazaanashraff.github.io/trackme-privacy/';
 
 export const NAV_LINKS = [
-  { label: 'Why TrackMe', href: '#what' },
+  { label: 'Why Pingo', href: '#what' },
   { label: 'How it works', href: '#how-it-works' },
   { label: 'Get the app', href: '#join' },
 ];

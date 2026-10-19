@@ -55,7 +55,11 @@ export const qk = {
   },
   appReleases: {
     all: () => ['app-releases'],
+<<<<<<< Updated upstream
     list: () => ['app-releases', 'list'],
+=======
+    public: () => ['app-releases', 'public'],
+>>>>>>> Stashed changes
     history: (app) => ['app-releases', 'history', app],
   },
 };

@@ -46,9 +46,9 @@ export function LandingNav() {
       )}
     >
       <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between px-4 sm:px-8">
-        <a href="#top" className="flex items-center gap-2.5" aria-label="TrackMe home">
+        <a href="#top" className="flex items-center gap-2.5" aria-label="Pingo home">
           <LogoMark />
-          <span className="font-display text-base font-semibold tracking-tight text-l-bone">TrackMe</span>
+          <span className="font-display text-base font-semibold tracking-tight text-l-bone">Pingo</span>
         </a>
 
         <nav aria-label="Landing" className="hidden items-center gap-8 md:flex">

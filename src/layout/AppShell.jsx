@@ -18,6 +18,7 @@ import { SandboxBanner } from './SandboxBanner';
 const SIDEBAR_KEY = 'webadmin-sidebar-collapsed';
 
 export const SUPER_ADMIN_NAV = [
+<<<<<<< Updated upstream
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Managers', path: '/managers', icon: Users },
   { label: 'Operations', path: '/operations', icon: Activity },
@@ -25,8 +26,17 @@ export const SUPER_ADMIN_NAV = [
   { label: 'Releases', path: '/releases', icon: Download },
   { label: 'Enrollment form', path: '/enrollment-form', icon: ClipboardList },
   { label: 'Settings', path: '/settings', icon: Settings },
+=======
+  { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
+  { label: 'Managers', path: '/admin/managers', icon: Users },
+  { label: 'Operations', path: '/admin/operations', icon: Activity },
+  { label: 'Routes', path: '/admin/routes', icon: RouteIcon },
+  { label: 'Enrollment form', path: '/admin/enrollment-form', icon: ClipboardList },
+  { label: 'App releases', path: '/admin/releases', icon: Download },
+  { label: 'Settings', path: '/admin/settings', icon: Settings },
+>>>>>>> Stashed changes
   // Compiled out of production builds — Developer Mode is dev-only by construction.
-  ...(import.meta.env.DEV ? [{ label: 'Developer', path: '/developer', icon: Code }] : []),
+  ...(import.meta.env.DEV ? [{ label: 'Developer', path: '/admin/developer', icon: Code }] : []),
 ];
 
 export const MANAGER_NAV = [
@@ -156,7 +166,7 @@ export function AppShell({
 
   const isSuperAdmin = user?.role === 'super-admin';
   const navItems = isSuperAdmin ? SUPER_ADMIN_NAV : MANAGER_NAV;
-  const wordmark = isSuperAdmin ? 'TRACKME ADMIN' : 'TRACKME MGR';
+  const wordmark = isSuperAdmin ? 'PINGO ADMIN' : 'PINGO MGR';
 
   // Pending enrolment requests waiting on this manager. Super-admins own no
   // drivers, so the call is skipped for them entirely.

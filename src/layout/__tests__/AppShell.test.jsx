@@ -16,7 +16,7 @@ function makeClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
-function renderShell({ role = 'super-admin', path = '/dashboard', onLogout, onRefresh } = {}) {
+function renderShell({ role = 'super-admin', path = '/admin/dashboard', onLogout, onRefresh } = {}) {
   const logout = onLogout ?? vi.fn();
   const refresh = onRefresh ?? vi.fn();
   return render(
@@ -33,8 +33,8 @@ function renderShell({ role = 'super-admin', path = '/dashboard', onLogout, onRe
                 />
               }
             >
-              <Route path="/dashboard" element={<div>sa dashboard</div>} />
-              <Route path="/managers" element={<div>managers page</div>} />
+              <Route path="/admin/dashboard" element={<div>sa dashboard</div>} />
+              <Route path="/admin/managers" element={<div>managers page</div>} />
               <Route path="/manager/dashboard" element={<div>mgr dashboard</div>} />
               <Route path="/manager/route-approvals" element={<div>approvals page</div>} />
             </Route>
@@ -54,12 +54,16 @@ describe('AppShell', () => {
   });
 
   it('renders super-admin nav links', () => {
-    renderShell({ role: 'super-admin', path: '/dashboard' });
+    renderShell({ role: 'super-admin', path: '/admin/dashboard' });
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Managers' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Operations' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Routes' })).toBeInTheDocument();
+<<<<<<< Updated upstream
     expect(screen.getByRole('link', { name: 'Releases' })).toBeInTheDocument();
+=======
+    expect(screen.getByRole('link', { name: 'App releases' })).toBeInTheDocument();
+>>>>>>> Stashed changes
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
   });
 
@@ -87,7 +91,7 @@ describe('AppShell', () => {
   });
 
   it('still offers the Enrollment form to a super-admin', () => {
-    renderShell({ role: 'super-admin', path: '/dashboard' });
+    renderShell({ role: 'super-admin', path: '/admin/dashboard' });
     expect(screen.getByRole('link', { name: 'Enrollment form' })).toBeInTheDocument();
   });
 
@@ -109,35 +113,35 @@ describe('AppShell', () => {
 
   it('does not ask for a manager count when a super-admin is signed in', () => {
     useEnrollmentRequestCount.mockReturnValue({ data: 0 });
-    renderShell({ role: 'super-admin', path: '/dashboard' });
+    renderShell({ role: 'super-admin', path: '/admin/dashboard' });
 
     expect(useEnrollmentRequestCount).toHaveBeenCalledWith({ enabled: false });
   });
 
   it('marks the active route with aria-current="page"', () => {
-    renderShell({ role: 'super-admin', path: '/dashboard' });
+    renderShell({ role: 'super-admin', path: '/admin/dashboard' });
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Managers' })).not.toHaveAttribute('aria-current');
   });
 
-  it('shows TRACKME ADMIN wordmark for super-admin', () => {
+  it('shows PINGO ADMIN wordmark for super-admin', () => {
     renderShell({ role: 'super-admin' });
-    expect(screen.getByText('TRACKME ADMIN')).toBeInTheDocument();
+    expect(screen.getByText('PINGO ADMIN')).toBeInTheDocument();
   });
 
-  it('shows TRACKME MGR wordmark for manager', () => {
+  it('shows PINGO MGR wordmark for manager', () => {
     renderShell({ role: 'admin', path: '/manager/dashboard' });
-    expect(screen.getByText('TRACKME MGR')).toBeInTheDocument();
+    expect(screen.getByText('PINGO MGR')).toBeInTheDocument();
   });
 
   it('collapses the sidebar and persists to localStorage', async () => {
     const user = userEvent.setup();
     renderShell();
-    expect(screen.getByText('TRACKME ADMIN')).toBeInTheDocument();
+    expect(screen.getByText('PINGO ADMIN')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
 
-    expect(screen.queryByText('TRACKME ADMIN')).not.toBeInTheDocument();
+    expect(screen.queryByText('PINGO ADMIN')).not.toBeInTheDocument();
     expect(localStorage.getItem('webadmin-sidebar-collapsed')).toBe('true');
   });
 
@@ -145,18 +149,18 @@ describe('AppShell', () => {
     const user = userEvent.setup();
     localStorage.setItem('webadmin-sidebar-collapsed', 'true');
     renderShell();
-    expect(screen.queryByText('TRACKME ADMIN')).not.toBeInTheDocument();
+    expect(screen.queryByText('PINGO ADMIN')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Expand sidebar' }));
 
-    expect(screen.getByText('TRACKME ADMIN')).toBeInTheDocument();
+    expect(screen.getByText('PINGO ADMIN')).toBeInTheDocument();
     expect(localStorage.getItem('webadmin-sidebar-collapsed')).toBe('false');
   });
 
   it('restores collapsed state from localStorage on mount', () => {
     localStorage.setItem('webadmin-sidebar-collapsed', 'true');
     renderShell();
-    expect(screen.queryByText('TRACKME ADMIN')).not.toBeInTheDocument();
+    expect(screen.queryByText('PINGO ADMIN')).not.toBeInTheDocument();
   });
 
   it('calls onLogout when the sign-out button is clicked', async () => {
@@ -184,7 +188,7 @@ describe('AppShell', () => {
   });
 
   it('renders the outlet content', () => {
-    renderShell({ path: '/dashboard' });
+    renderShell({ path: '/admin/dashboard' });
     expect(screen.getByText('sa dashboard')).toBeInTheDocument();
   });
 

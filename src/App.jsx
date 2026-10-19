@@ -32,6 +32,8 @@ import { useTypographyScope } from './hooks/use-typography-scope';
 import { StyleGuidePage } from './pages/StyleGuidePage';
 import { DeveloperPage } from './pages/DeveloperPage';
 import { EnrollmentFormPage } from './pages/EnrollmentFormPage';
+import { LandingPage } from './pages/LandingPage';
+import { AppReleasesPage } from './pages/releases/AppReleasesPage';
 
 // Public marketing page. Lazy so the portal's own bundle never pays for it.
 const LandingPage = lazy(() => import('./pages/landing/LandingPage'));
@@ -73,6 +75,7 @@ function ProtectedShell({
     return (
       <Routes>
         <Route element={shell}>
+<<<<<<< Updated upstream
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/managers" element={<ManagersPage />} />
@@ -82,6 +85,16 @@ function ProtectedShell({
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/enrollment-form" element={<EnrollmentFormPage />} />
           {import.meta.env.DEV && <Route path="/developer" element={<DeveloperPage />} />}
+=======
+          <Route path="/admin/dashboard" element={<DashboardPage />} />
+          <Route path="/admin/managers" element={<ManagersPage />} />
+          <Route path="/admin/operations" element={<OperationsPage />} />
+          <Route path="/admin/routes" element={<RoutesPage />} />
+          <Route path="/admin/settings" element={<SettingsPage />} />
+          <Route path="/admin/enrollment-form" element={<EnrollmentFormPage />} />
+          <Route path="/admin/releases" element={<AppReleasesPage />} />
+          {import.meta.env.DEV && <Route path="/admin/developer" element={<DeveloperPage />} />}
+>>>>>>> Stashed changes
           <Route path="*" element={<NotFoundPage role="super-admin" />} />
         </Route>
       </Routes>
@@ -91,7 +104,6 @@ function ProtectedShell({
   return (
     <Routes>
       <Route element={shell}>
-        <Route path="/" element={<Navigate to="/manager/dashboard" replace />} />
         <Route path="/manager/dashboard" element={<ManagerDashboardPage />} />
         <Route path="/manager/vehicles" element={<ManagerVehiclesPage />} />
         <Route path="/manager/tracking" element={<ManagerTrackingPage />} />
@@ -102,6 +114,19 @@ function ProtectedShell({
       </Route>
     </Routes>
   );
+}
+
+function RootRoute({ auth }) {
+  const authToken = auth?.token || auth?.accessToken;
+  const userRole = auth?.user?.role;
+
+  if (authToken && userRole === 'super-admin') {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+  if (authToken && userRole === 'admin') {
+    return <Navigate to="/manager/dashboard" replace />;
+  }
+  return <LandingPage />;
 }
 
 const SESSION_EXPIRED_MESSAGE = 'Your session expired — please sign in again.';
@@ -120,7 +145,7 @@ export function LoginShell({ auth, setAuth }) {
     try {
       const response = await adminApi.login(email, password);
       if (!['super-admin', 'admin'].includes(response?.user?.role)) {
-        throw new Error('Access denied. This portal is reserved for authorized TrackMe administrative accounts.');
+        throw new Error('Access denied. This portal is reserved for authorized Pingo administrative accounts.');
       }
 
       const normalizedAuth = writeStoredAuth({
@@ -131,7 +156,7 @@ export function LoginShell({ auth, setAuth }) {
 
       setAuth(normalizedAuth);
       if (response?.user?.role === 'super-admin') {
-        navigate('/dashboard', { replace: true });
+        navigate('/admin/dashboard', { replace: true });
       } else {
         navigate('/manager/dashboard', { replace: true });
       }
@@ -143,7 +168,7 @@ export function LoginShell({ auth, setAuth }) {
   };
 
   if ((auth?.token || auth?.accessToken) && ['super-admin', 'admin'].includes(auth?.user?.role)) {
-    return <Navigate to={auth.user.role === 'super-admin' ? '/dashboard' : '/manager/dashboard'} replace />;
+    return <Navigate to={auth.user.role === 'super-admin' ? '/admin/dashboard' : '/manager/dashboard'} replace />;
   }
 
   return (
@@ -256,7 +281,11 @@ export default function App() {
       {!hydrating ? (
         <Routes>
           {import.meta.env.DEV && <Route path="/styleguide" element={<StyleGuidePage />} />}
+<<<<<<< Updated upstream
           <Route path="/" element={<LandingGate auth={auth} />} />
+=======
+          <Route path="/" element={<RootRoute auth={auth} />} />
+>>>>>>> Stashed changes
           <Route path="/login" element={<LoginShell auth={auth} setAuth={setAuth} />} />
           <Route path="/forgot-password" element={<ForgotPasswordRequestPage />} />
           <Route path="/forgot-password/verify" element={<ForgotPasswordVerifyPage />} />

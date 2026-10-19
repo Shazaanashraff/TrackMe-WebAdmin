@@ -18,9 +18,10 @@ import {
  * which is why it asserts the page merely LOADS as well as that the guard
  * fires. Do not delete it without replacing that coverage.
  *
- * Retargeted 2026-09-23 from `/manager/enrollment-form` to `/enrollment-form`:
- * the manager route was removed (a manager's own `organization` is only ever
- * set by a super-admin, so the page was unusable for them), and super-admin is
+ * Retargeted 2026-09-23 from `/manager/enrollment-form` to `/enrollment-form`
+ * (and again on the `/admin/*` reprefix to `/admin/enrollment-form`): the
+ * manager route was removed (a manager's own `organization` is only ever set
+ * by a super-admin, so the page was unusable for them), and super-admin is
  * now the only surface that mounts this page.
  */
 test.describe('enrollment form unsaved-changes guard', () => {
@@ -36,7 +37,7 @@ test.describe('enrollment form unsaved-changes guard', () => {
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
-    await page.goto('/enrollment-form');
+    await page.goto('/admin/enrollment-form');
     await page.waitForLoadState('networkidle');
 
     // The shell survives: an ErrorBoundary takeover removes <main> entirely.
@@ -46,7 +47,7 @@ test.describe('enrollment form unsaved-changes guard', () => {
   });
 
   test('blocks in-app navigation while there are unsaved changes', async ({ page }) => {
-    await page.goto('/enrollment-form');
+    await page.goto('/admin/enrollment-form');
     await page.waitForLoadState('networkidle');
 
     await page.getByRole('checkbox').first().click();
@@ -59,18 +60,18 @@ test.describe('enrollment form unsaved-changes guard', () => {
     await expect(page.getByRole('heading', { name: /leave without saving\?/i })).toBeVisible();
     // Cancel keeps the super-admin on the form with the edit intact.
     await page.getByRole('button', { name: /^cancel$/i }).click();
-    await expect(page).toHaveURL(/\/enrollment-form$/);
+    await expect(page).toHaveURL(/\/admin\/enrollment-form$/);
     await expect(page.getByText(/unsaved changes/i).first()).toBeVisible();
   });
 
   test('lets the user leave once they confirm', async ({ page }) => {
-    await page.goto('/enrollment-form');
+    await page.goto('/admin/enrollment-form');
     await page.waitForLoadState('networkidle');
 
     await page.getByRole('checkbox').first().click();
     await page.getByRole('link', { name: /^dashboard$/i }).click();
     await page.getByRole('button', { name: /^leave$/i }).click();
 
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
   });
 });

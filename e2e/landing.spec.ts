@@ -47,7 +47,7 @@ test.describe('Landing page — desktop', () => {
     await expect(page.locator('#what')).toBeAttached();
     await expect(page.locator('#how-it-works')).toBeAttached();
     await expect(page.locator('#join')).toBeAttached();
-    await expect(page).toHaveTitle(/TrackMe/);
+    await expect(page).toHaveTitle(/Pingo/);
     expect(errors).toEqual([]);
   });
 
@@ -141,7 +141,7 @@ test.describe('Landing page — desktop', () => {
     });
     const nav = page.getByRole('navigation', { name: 'Landing' });
     await expect(nav.getByRole('link', { name: 'How it works' })).toHaveAttribute('aria-current', 'location');
-    await expect(nav.getByRole('link', { name: 'Why TrackMe' })).not.toHaveAttribute('aria-current', 'location');
+    await expect(nav.getByRole('link', { name: 'Why Pingo' })).not.toHaveAttribute('aria-current', 'location');
   });
 
   test('has no horizontal overflow', async ({ page }) => {

@@ -18,6 +18,7 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+<<<<<<< Updated upstream
 ## 2026-10-03 — App release registration + live download links on the landing page
 - **Branch:** feature/app-release-version-control
 - **Modules touched:** [APP_RELEASES](modules/APP_RELEASES.md) (new), [LANDING](modules/LANDING.md)
@@ -170,6 +171,95 @@ when source under `src/` changed. One entry per session/PR is enough.
     it only when `.landing` is present. See LANDING §5.
   - `ProtectedShell`'s own `path="/"` redirects are now unreachable (the public route matches first).
     Left in place to keep this change small.
+=======
+## 2026-10-02 — Landing page split into per-section components + app downloads/releases
+- **Branch:** claude/trackme-audit-continuation-mhff9p
+- **Modules touched:** [LANDING](modules/LANDING.md), [APP_RELEASES](modules/APP_RELEASES.md) (new)
+- **What changed:**
+  - Restructured `LandingPage.jsx` (previously one file) into `src/components/landing/`:
+    `HeroSection.jsx`, `OverviewSection.jsx`, `AppDownloadsSection.jsx`, `RoleSplitSection.jsx`,
+    `ClosingCtaSection.jsx`, plus shared `shared.jsx` (`FeatureCard`, `SignInLink`).
+    `LandingPage.jsx` is now a thin composition root. Content/styling unchanged for the four
+    moved sections; the hero's `#features` anchor was renamed to `#overview` to match the
+    Overview section's new wrapper `id`.
+  - `OverviewSection.jsx` gained a new "Who it's for" use-case row (University shuttle fleets,
+    Corporate commuter shuttles, School transport, City/public transit operators) below the
+    existing 6-card feature grid, reusing the same `FeatureCard`.
+  - New `AppDownloadsSection.jsx`: Driver App / Rider App cards with an Android `download` link
+    (version + formatted file size) and/or an iOS "Open in TestFlight" link, derived from
+    `GET /api/app-releases`. Missing platform/app combos show a disabled "Coming soon" instead of
+    erroring. Lazy-mounted via a new `src/hooks/use-in-view.js` (`IntersectionObserver`,
+    `rootMargin: '200px'`) + `React.lazy()`/`Suspense` in `LandingPage.jsx`, so neither its JS
+    chunk nor its API call fires until the visitor scrolls near it.
+  - New super-admin page `src/pages/releases/AppReleasesPage.jsx` at `/admin/releases`: tab
+    switch between driver/rider, a registration form (platform, version, versionCode,
+    downloadUrl, releaseNotes, mandatory), and a history table with a retract/reactivate toggle.
+    Wired into `App.jsx`'s super-admin route branch, `AppShell.jsx`'s `SUPER_ADMIN_NAV`, and
+    `Topbar.jsx`'s `ROUTE_LABELS`.
+  - `src/api.js`: added `getAppReleases`, `createAppRelease`, `getAppReleaseHistory`,
+    `updateAppReleaseStatus`. `src/lib/queryKeys.js`: added `qk.appReleases.*`. New
+    `src/hooks/use-app-releases.js` (TanStack Query, matching the app's established convention).
+  - `web-admin/public/downloads/.gitkeep` added — binaries are committed here by hand later, per
+    the hosting-model decision documented in `APP_RELEASES.md`.
+- **Why:** user explicitly asked for each landing section to be independently restylable by
+  another developer, plus a path to publish/download built driver and rider app binaries from the
+  landing page without going through an app store.
+- **Contract impact:** depends on a backend API (`GET /api/app-releases`,
+  `GET /api/app-releases/history?app=`, `POST /api/app-releases`, `PATCH /api/app-releases/:id`)
+  delivered by a parallel workstream — built against the agreed contract, not verified against a
+  live backend in this session (every test mocks `adminApi`; manual verification showed the
+  history table's error state rendering correctly with no backend running, which is the expected
+  graceful-degradation path, not a bug).
+- **Tests:** `src/pages/__tests__/LandingPage.test.jsx` (updated for the new structure, use-case
+  cards, `#overview` anchor, and the lazy-mount contract),
+  `src/components/landing/__tests__/AppDownloadsSection.test.jsx` (new),
+  `src/pages/releases/__tests__/AppReleasesPage.test.jsx` (new), `src/__tests__/App.test.jsx`
+  (`/admin/releases` reachability + role-scoping), `src/layout/__tests__/AppShell.test.jsx` +
+  `src/layout/__tests__/Topbar.test.jsx` (new nav entry + breadcrumb). Full suite green: 805
+  passed (0 failed). `npm run lint`: 0 errors (pre-existing warnings only, none new).
+- **Docs updated:** `docs/modules/LANDING.md` (rewritten for the section split),
+  `docs/modules/APP_RELEASES.md` (new), `docs/README.md`, `docs/TESTING_GUIDE.md`.
+- **Follow-ups / known issues:** visual polish on `AppDownloadsSection`/`AppReleasesPage` is
+  explicitly deferred to another developer per the plan; no file-upload UI exists for release
+  binaries by design (manual commit into `public/downloads/` + manual `downloadUrl` entry); the
+  backend contract this depends on was not available to test against live in this session.
+
+## 2026-10-01 — Public landing page at "/" + super-admin routes reprefixed to /admin/*
+- **Branch:** main
+- **Modules touched:** [LANDING](modules/LANDING.md) (new), [DASHBOARD](modules/DASHBOARD.md),
+  [SETTINGS](modules/SETTINGS.md)
+- **What changed:**
+  - New public one-pager at `/` (`LandingPage.jsx`): hero video (`prefers-reduced-motion`-aware,
+    poster fallback), feature bento grid, Manager Portal vs Super Admin split panel, closing
+    "Sign In" CTA. No API calls.
+  - Every previously-flat super-admin route (`/dashboard`, `/managers`, `/operations`, `/routes`,
+    `/settings`, `/enrollment-form`, dev-only `/developer`) moved under `/admin/*`, mirroring
+    `/manager/*`. `App.jsx`'s `RootRoute` now owns `/`: redirects an authenticated super-admin/
+    manager to their own dashboard, otherwise renders `LandingPage`.
+  - `AppShell.jsx`'s `SUPER_ADMIN_NAV`, `Topbar.jsx`'s `ROUTE_LABELS`/`rootHref`, and
+    `ManagersPage.jsx`'s one `navigate()` call to Operations moved with the reprefix.
+  - `NotFoundPage.jsx`'s default super-admin redirect target updated to `/admin/dashboard`.
+  - Fixed the hero video silently failing to autoplay in a real browser (worked in tests/headless,
+    not for the actual user): added an explicit `videoRef.current.play()` in a `useEffect` instead
+    of relying on the `autoPlay` attribute alone, which loses a timing race against React setting
+    the `muted` DOM property (facebook/react#10389).
+- **Why:** `/` had no public page — an unauthenticated visitor was bounced straight to `/login`
+  with zero context on what TrackMe is. Reprefixing super-admin routes to `/admin/*` clears the
+  root path for that public page and makes both role trees symmetric.
+- **Contract impact:** none — no backend changes.
+- **Tests:** new `src/pages/__tests__/LandingPage.test.jsx`; updated `src/__tests__/App.test.jsx`
+  (new tests for the public "/" and the dead flat-path regression), `src/pages/__tests__/NotFoundPage.test.jsx`,
+  `src/layout/__tests__/AppShell.test.jsx`, `src/layout/__tests__/Topbar.test.jsx`,
+  `src/pages/__tests__/ManagersPage.test.jsx`. e2e spec path references updated (`cross-role-onboarding`,
+  `enrollment-form-guard`, `login`, `responsive`, `routes`, `settings`) but not executed this
+  session — run `npm run test:e2e` to confirm.
+- **Docs updated:** new `modules/LANDING.md`; `modules/DASHBOARD.md` and `modules/SETTINGS.md`
+  route mentions; `docs/README.md` modules list; `TESTING_GUIDE.md` new "Landing Page" section.
+- **Follow-ups / known issues:** the design artifact originally linked for this page
+  (`claude.ai/artifact/...`) wasn't accessible to this session (not shared), so the layout is
+  based on written descriptions + the actual hero video's warm color palette rather than the
+  artifact's exact markup — worth a visual diff against it if/when it becomes shareable.
+>>>>>>> Stashed changes
 
 ## 2026-09-23 — Manager portal: dead surfaces removed, roster filterable
 - **Branch:** feature/manager-mobile-responsive
@@ -443,6 +533,45 @@ when source under `src/` changed. One entry per session/PR is enough.
 
 
 Feeds [`CHANGELOG.md`](../CHANGELOG.md) at release time — see [`guides/RELEASING.md`](guides/RELEASING.md).
+
+---
+
+## 2026-09-14 — Responsive verification pass + EnrollmentFormPage crash fix
+
+- **Branch:** claude/trackme-audit-continuation-mhff9p
+- **Modules touched:** none dedicated — `docs/redesign/`, `src/layout/AppShell.jsx` (unchanged,
+  verified), `src/pages/EnrollmentFormPage.jsx`
+- **What changed:**
+  - Fixed `EnrollmentFormPage` crashing to the `ErrorBoundary` on every render: it called
+    `useBlocker()` unconditionally, which requires a React Router data router, but `main.jsx` uses
+    plain `BrowserRouter`. Removed the in-app route-change guard and its `ConfirmDialog`; kept the
+    existing `beforeunload` tab-close warning.
+  - Live-browser-verified `docs/redesign/04-VERIFICATION-CHECKLIST.md` §E (previously all
+    unticked despite `PROGRESS.md` claiming CP 6.3 fully passed): mobile drawer open/focus-trap/
+    Escape, desktop sidebar collapse, zero horizontal scroll at 375/768/1280px, global focus-ring
+    and `prefers-reduced-motion` handling. See `PROGRESS.md`'s 2026-09-14 findings for exact scope
+    (a full page-by-page pass of the ~20 already-responsive pages is still open).
+  - Confirmed the 9 other pages previously flagged as "no responsive classes" already render
+    correctly at mobile/tablet widths — they're single-column card stacks that never needed
+    `sm:/md:` classes.
+  - Moved `todos/active/016-a11y-responsive-pass.md` to `todos/complete/`; corrected its stale
+    "shell is desktop-only" body text and fixed its completion test (`todo-016.sh` grepped for the
+    old MUI `variant="temporary"` Drawer prop, which no longer exists post-Radix-Sheet migration).
+- **Why:** `docs/redesign/PROGRESS.md` marked CP 6.3 ("full verification checklist run") done, but
+  the checklist itself was entirely unticked — a stale-status audit requested verifying this before
+  trusting it further.
+- **Contract impact:** none
+- **Tests:** added `e2e/responsive.spec.ts` (shell breakpoints, focus trap, no-horizontal-scroll,
+  and an explicit EnrollmentFormPage crash regression); updated
+  `src/pages/__tests__/EnrollmentFormPage.test.jsx` to drop the `useBlocker` mock that had hidden
+  the crash from `npm test`. `npm test` (779/779) and `npm run lint` (0 errors) green.
+- **Docs updated:** `docs/redesign/04-VERIFICATION-CHECKLIST.md`, `docs/redesign/PROGRESS.md`,
+  `docs/TESTING_GUIDE.md`, `todos/active/016-*.md` → `todos/complete/`
+- **Follow-ups / known issues:** `docs/redesign/04-VERIFICATION-CHECKLIST.md` §A/B/C/D/F/G still
+  fully unverified; §E's "every page in both themes" and "tables usable with real data" sub-items
+  still need a full pass. Separately (pre-existing, unrelated): `e2e/custom-routes.spec.ts` times
+  out navigating to `/manager/buses`, a stale route from before the Bus→Vehicle rename — the real
+  route is `/manager/vehicles`. Not fixed here (out of scope for this session).
 
 ---
 

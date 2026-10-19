@@ -48,6 +48,8 @@ vi.mock('../pages/ManagerSettingsPage', () => ({
   ManagerSettingsPage: () => <div>manager-settings-stub</div>
 }));
 vi.mock('../pages/StyleGuidePage', () => ({ StyleGuidePage: () => <div>styleguide-stub</div> }));
+vi.mock('../pages/LandingPage', () => ({ LandingPage: () => <div>landing-stub</div> }));
+vi.mock('../pages/releases/AppReleasesPage', () => ({ AppReleasesPage: () => <div>app-releases-stub</div> }));
 
 function renderApp(initialPath = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -95,9 +97,16 @@ describe('App — the root path', () => {
 
 describe('App — unauthenticated', () => {
   it('shows the login form when there is no stored session', async () => {
-    renderApp('/dashboard');
+    renderApp('/admin/dashboard');
 
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
+  });
+
+  it('shows the public landing page at "/" instead of redirecting to /login', async () => {
+    renderApp('/');
+
+    expect(await screen.findByText('landing-stub')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument();
   });
 });
 
@@ -145,7 +154,7 @@ describe('App — LoginShell', () => {
     await user.type(screen.getByLabelText(/^Password/), 'secret123');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
-    expect(await screen.findByText(/reserved for authorized trackme administrative accounts/i)).toBeInTheDocument();
+    expect(await screen.findByText(/reserved for authorized pingo administrative accounts/i)).toBeInTheDocument();
     expect(readStoredAuth()).toBeNull();
   });
 
@@ -234,7 +243,7 @@ describe('App — ProtectedShell role scoping', () => {
   it('a manager cannot reach a super-admin-only path — sees NotFound instead', async () => {
     writeStoredAuth({ token: 'mgr-token', user: { role: 'admin' } }, true);
 
-    renderApp('/dashboard');
+    renderApp('/admin/dashboard');
 
     expect(await screen.findByText('Page not found')).toBeInTheDocument();
     expect(screen.queryByText('dashboard-stub')).not.toBeInTheDocument();
@@ -249,6 +258,7 @@ describe('App — ProtectedShell role scoping', () => {
     expect(screen.queryByText('manager-dashboard-stub')).not.toBeInTheDocument();
   });
 
+<<<<<<< Updated upstream
   it('a super-admin can reach the app releases route', async () => {
     writeStoredAuth({ token: 'sa-token', user: { role: 'super-admin' } }, true);
 
@@ -264,6 +274,18 @@ describe('App — ProtectedShell role scoping', () => {
 
     expect(await screen.findByText('Page not found')).toBeInTheDocument();
     expect(screen.queryByText('releases-stub')).not.toBeInTheDocument();
+=======
+  it('an old, pre-reprefix flat super-admin path no longer resolves', async () => {
+    // Regression guard for the /admin/* reprefix: proves the old flat paths
+    // actually stop working, not just that the new /admin/* paths also
+    // happen to work.
+    writeStoredAuth({ token: 'sa-token', user: { role: 'super-admin' } }, true);
+
+    renderApp('/dashboard');
+
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(screen.queryByText('dashboard-stub')).not.toBeInTheDocument();
+>>>>>>> Stashed changes
   });
 
   it('a manager sees their own dashboard at their own route', async () => {
@@ -280,6 +302,23 @@ describe('App — ProtectedShell role scoping', () => {
     renderApp('/manager/tracking');
 
     expect(await screen.findByText('manager-tracking-stub')).toBeInTheDocument();
+  });
+
+  it('a super-admin can reach the app releases route', async () => {
+    writeStoredAuth({ token: 'sa-token', user: { role: 'super-admin' } }, true);
+
+    renderApp('/admin/releases');
+
+    expect(await screen.findByText('app-releases-stub')).toBeInTheDocument();
+  });
+
+  it('a manager cannot reach the super-admin-only app releases route', async () => {
+    writeStoredAuth({ token: 'mgr-token', user: { role: 'admin' } }, true);
+
+    renderApp('/admin/releases');
+
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(screen.queryByText('app-releases-stub')).not.toBeInTheDocument();
   });
 
   it('redirects an authenticated super-admin from the root path to their dashboard', async () => {
@@ -307,7 +346,7 @@ describe('App — session hydration on load', () => {
     );
     adminApi.refreshToken.mockResolvedValueOnce({ token: 'fresh-token', accessToken: 'fresh-token' });
 
-    renderApp('/dashboard');
+    renderApp('/admin/dashboard');
 
     await waitFor(() => expect(adminApi.refreshToken).toHaveBeenCalledWith('refresh-1'));
     await waitFor(() => expect(readStoredAuth().token).toBe('fresh-token'));
@@ -323,7 +362,7 @@ describe('App — session hydration on load', () => {
     rejection.status = 401;
     adminApi.refreshToken.mockRejectedValueOnce(rejection);
 
-    renderApp('/dashboard');
+    renderApp('/admin/dashboard');
 
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
     expect(readStoredAuth()).toBeNull();
@@ -336,7 +375,7 @@ describe('App — session hydration on load', () => {
     );
     adminApi.refreshToken.mockRejectedValueOnce(new Error('Failed to fetch')); // no .status
 
-    renderApp('/dashboard');
+    renderApp('/admin/dashboard');
 
     expect(await screen.findByText('dashboard-stub')).toBeInTheDocument();
     expect(readStoredAuth()).not.toBeNull();
@@ -354,7 +393,7 @@ describe('App — session hydration on load', () => {
       })
     );
 
-    renderApp('/dashboard');
+    renderApp('/admin/dashboard');
 
     expect(screen.getByText(/restoring session/i)).toBeInTheDocument();
 
@@ -367,7 +406,7 @@ describe('App — logout', () => {
   it('clears the session and returns to the login screen when Sign out is clicked', async () => {
     writeStoredAuth({ token: 'sa-token', user: { role: 'super-admin', email: 'admin@trackme.com' } }, true);
     const user = userEvent.setup();
-    renderApp('/dashboard');
+    renderApp('/admin/dashboard');
 
     await screen.findByText('dashboard-stub');
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -388,7 +427,7 @@ describe('App — logout', () => {
     );
     writeStoredAuth({ token: 'sa-token', user: { role: 'super-admin', email: 'admin@trackme.com' } }, true);
     const user = userEvent.setup();
-    renderApp('/dashboard');
+    renderApp('/admin/dashboard');
 
     await screen.findByText('dashboard-stub');
     await user.click(screen.getByRole('button', { name: 'Sign out' }));

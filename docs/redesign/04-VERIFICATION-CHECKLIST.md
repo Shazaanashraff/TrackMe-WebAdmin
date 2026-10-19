@@ -51,16 +51,32 @@ For EACH of the 12 pages:
 
 ## E. Both themes, all breakpoints
 
-- [ ] Every page audited in light AND dark (contrast, invisible-box class of bugs)
+- [ ] Every page audited in light AND dark (contrast, invisible-box class of bugs) — **partial**:
+  AppShell + Dashboard/Settings/EnrollmentForm verified live in both themes (2026-09-14, see
+  PROGRESS.md findings). The other ~20 pages are not yet re-checked in light mode specifically —
+  remaining scope, not a known failure.
 - [x] 375px / 768px / 1280px: no horizontal scroll; sidebar collapses; tables usable
-      — **manager pages only**, done 2026-09-22. Enforced by `e2e/responsive-manager.spec.ts`
+      — **manager pages**, done 2026-09-22. Enforced by `e2e/responsive-manager.spec.ts`
       (375x800, light + dark, every manager route). It measures `<main>` and sweeps each
       element's bounding rect; `document.documentElement.scrollWidth` is useless as a check
       here because `AppShell`'s `h-screen overflow-hidden` and `index.css`'s
       `overflow-x: hidden` both clip instead of scrolling. Tables below `md` become card
       lists via `DataTable`'s `renderMobileCard`. **Super-admin pages are not yet audited.**
-- [ ] Focus ring visible on every interactive element; dialogs trap focus; ESC closes
-- [ ] `prefers-reduced-motion`: no pulses/transitions
+      Earlier pass (2026-09-14): sidebar collapse/drawer verified live at all three breakpoints;
+      no-horizontal-scroll verified live for the shell + the 10 pages that had zero responsive
+      classes (now 11, after the EnrollmentFormPage crash fix — see Findings). "Tables usable
+      with real data" not exercised in that pass (every page hit its network-error state, so no
+      table actually rendered populated rows) — now covered for manager pages by the
+      2026-09-22 e2e spec above.
+- [x] Focus ring visible on every interactive element; dialogs trap focus; ESC closes — global
+  `:focus-visible { outline: 2px solid var(--ring) }` (src/index.css) confirmed live with real
+  keyboard `Tab` presses (not scripted `.focus()`, which doesn't trigger `:focus-visible`); the
+  mobile nav Sheet traps focus (10 Tabs cycled back inside it) and `Escape` closes it — done:
+  2026-09-14
+- [x] `prefers-reduced-motion`: no pulses/transitions — global, unconditional
+  `@media (prefers-reduced-motion: reduce)` rule in src/index.css zeroes every
+  animation/transition duration with `!important`; verified by source inspection (no per-component
+  override found) — done: 2026-09-14
 
 ## F. Tests & tooling
 

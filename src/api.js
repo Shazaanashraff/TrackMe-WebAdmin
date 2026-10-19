@@ -455,17 +455,31 @@ export const adminApi = {
       body: JSON.stringify({ fields })
     }),
 
+<<<<<<< Updated upstream
   // Registered driver/rider app builds (APK/TestFlight links) a super-admin
   // manages from the Releases page. The public landing page's own fetch for
   // `/api/app-releases/latest` deliberately bypasses this object — see
   // src/pages/landing/useAppDownloadLinks.js.
   getAppReleases: () => request('/api/app-releases'),
   getAppReleaseHistory: (app) => request(`/api/app-releases/history?app=${encodeURIComponent(app)}`),
+=======
+  // Public: latest active release per (app, platform) pair, for the landing
+  // page's download section. No auth token required.
+  getAppReleases: () => request('/api/app-releases'),
+
+>>>>>>> Stashed changes
   createAppRelease: (payload) =>
     request('/api/app-releases', {
       method: 'POST',
       body: JSON.stringify(payload)
     }),
+<<<<<<< Updated upstream
+=======
+
+  getAppReleaseHistory: (app) =>
+    request(`/api/app-releases/history?app=${encodeURIComponent(app)}`),
+
+>>>>>>> Stashed changes
   updateAppReleaseStatus: (id, isActive) =>
     request(`/api/app-releases/${id}`, {
       method: 'PATCH',

@@ -22,14 +22,14 @@ function Footer() {
             Manager sign in
           </Link>
         </nav>
-        <p>© {new Date().getFullYear()} TrackMe</p>
+        <p>© {new Date().getFullYear()} Pingo</p>
       </div>
       {/* The wordmark, drawn huge and outlined, and clipped by the page edge. */}
       <p
         aria-hidden="true"
         className="l-outline font-display mx-auto mt-10 max-w-[90rem] select-none text-center text-[clamp(4rem,22vw,24rem)] font-semibold leading-[0.78]"
       >
-        TrackMe
+        Pingo
       </p>
     </footer>
   );
@@ -48,7 +48,7 @@ export default function LandingPage({
 }) {
   useEffect(() => {
     const previous = document.title;
-    document.title = 'TrackMe · Live shuttle tracking for Sri Lanka';
+    document.title = 'Pingo · Live shuttle tracking for Sri Lanka';
     return () => { document.title = previous; };
   }, []);
 

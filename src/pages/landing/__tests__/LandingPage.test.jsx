@@ -30,7 +30,7 @@ describe('LandingPage', () => {
     expect(ids).toEqual(['top', 'what', 'how-it-works', 'join']);
   });
 
-  it('says what TrackMe is in one sentence and three short points', () => {
+  it('says what Pingo is in one sentence and three short points', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: /school runs, campus shuttles/i })).toBeInTheDocument();
   });
@@ -69,7 +69,7 @@ describe('LandingPage', () => {
   it('sets a branded document title while mounted and restores it after', () => {
     document.title = 'before';
     const { unmount } = renderPage();
-    expect(document.title).toMatch(/TrackMe/);
+    expect(document.title).toMatch(/Pingo/);
     unmount();
     expect(document.title).toBe('before');
   });

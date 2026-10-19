@@ -216,7 +216,7 @@ export function ScrollStory() {
         <div className="sticky top-0 flex h-screen flex-col overflow-hidden">
           <div className="mx-auto w-full max-w-7xl px-8 pt-24">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-l-bone/40">How it works</p>
-            <h2 id="how-heading" className="sr-only">How TrackMe works</h2>
+            <h2 id="how-heading" className="sr-only">How Pingo works</h2>
           </div>
           <div className="min-h-0 flex-1">
             <DesktopStory step={step} />
