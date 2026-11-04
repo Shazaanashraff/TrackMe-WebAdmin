@@ -817,6 +817,16 @@ Feeds [`CHANGELOG.md`](../CHANGELOG.md) at release time — see [`guides/RELEASI
 
 ---
 
+## 2026-11-04 - Custom routes v2: Custom routes page, review and confirm
+- **Branch:** main
+- **Modules touched:** [CUSTOM_ROUTES](modules/CUSTOM_ROUTES.md) (new), vehicles page
+- **What changed:** the "Custom route (driver records)" option on Add vehicle now works end to end. New **Custom routes** page (nav item with a pending-review count): per-route progress ("Recording - ride 3 of 5" / "Ready to review" / "Live"), a review-and-confirm modal (the road line drawn thick over a darker outline, stops, optional line per ride, "rides differ" warning, name / from / to / fare, editable stops, Record more rides) and Re-record for a live route. The Vehicles table shows a custom route's state instead of a placeholder name.
+- **Why:** `CUSTOM_ROUTES_V2_PLAN.md` - the driver records the first 5 rides, the manager confirms the result.
+- **Contract impact:** uses the new `/api/manager/custom-routes*` endpoints and the extra fields on `GET /api/manager/vehicles` (backend `CUSTOM_ROUTES.md`).
+- **Tests:** `CustomRoutePreviewModal.test.jsx` (rewritten), `ManagerCustomRoutesPage.test.jsx`, `use-custom-routes.test.jsx`, `ManagerVehiclesPage.test.jsx`, `AppShell.test.jsx`, `e2e/custom-routes.spec.ts`.
+- **Docs updated:** CUSTOM_ROUTES.md, TESTING_GUIDE.md, CLAUDE.md map, `scripts/check-docs.mjs`.
+- **Follow-ups / known issues:** none.
+
 ## 2026-09-14 — Root path (`/`) redirects to the dashboard instead of 404
 
 - **Branch:** main

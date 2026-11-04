@@ -41,6 +41,7 @@ git config core.hooksPath .githooks
 | Manage manager accounts / super-admin ops | [`docs/modules/ACCOUNTS.md`](docs/modules/ACCOUNTS.md) |
 | Passenger enrollment approval queue (private drivers) | [`docs/modules/ENROLLMENT_REQUESTS.md`](docs/modules/ENROLLMENT_REQUESTS.md) |
 | Buses & drivers | [`docs/modules/BUSES.md`](docs/modules/BUSES.md) |
+| Custom routes (driver-recorded: review + confirm) | [`docs/modules/CUSTOM_ROUTES.md`](docs/modules/CUSTOM_ROUTES.md) |
 | Routes catalogue | [`docs/modules/ROUTES.md`](docs/modules/ROUTES.md) |
 | Live tracking map | [`docs/modules/TRACKING.md`](docs/modules/TRACKING.md) |
 | Public landing page (`/`) | [`docs/modules/LANDING.md`](docs/modules/LANDING.md) |

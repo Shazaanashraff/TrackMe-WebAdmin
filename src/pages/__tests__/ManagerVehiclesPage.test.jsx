@@ -174,6 +174,36 @@ describe('ManagerVehiclesPage', () => {
     expect(screen.queryByText('PUB-1')).not.toBeInTheDocument();
   });
 
+  // A custom route that is not live yet has only a placeholder name, so the row says
+  // where the recording is instead of showing "Recording… (CUST-…)".
+  it('shows recording progress for a vehicle on a custom route still being recorded', () => {
+    const recording = {
+      ...VEHICLES[0], routeId: 'CUST-AB12-0F3C9D', routeName: 'Recording…',
+      routeOrigin: 'RECORDED', routeStatus: 'RECORDING', routeProgress: { acceptedRuns: 2, requiredRuns: 5 },
+    };
+    setup({ vehicles: [recording] });
+    expect(screen.getByText('Custom route · recording 2 of 5')).toBeInTheDocument();
+    expect(screen.queryByText(/Recording… \(/)).not.toBeInTheDocument();
+  });
+
+  it('says a custom route is ready to review once the rides are in', () => {
+    const ready = {
+      ...VEHICLES[0], routeId: 'CUST-AB12-0F3C9D', routeName: 'Recording…',
+      routeOrigin: 'RECORDED', routeStatus: 'PENDING_REVIEW', routeProgress: { acceptedRuns: 5, requiredRuns: 5 },
+    };
+    setup({ vehicles: [ready] });
+    expect(screen.getByText('Custom route · ready to review')).toBeInTheDocument();
+  });
+
+  it('shows a live custom route by its name like any other route', () => {
+    const live = {
+      ...VEHICLES[0], routeId: 'CUST-AB12-0F3C9D', routeName: 'Greenfield School Run',
+      routeOrigin: 'RECORDED', routeStatus: 'ACTIVE', routeProgress: { acceptedRuns: 5, requiredRuns: 5 },
+    };
+    setup({ vehicles: [live] });
+    expect(screen.getByText('Greenfield School Run (CUST-AB12-0F3C9D)')).toBeInTheDocument();
+  });
+
   it('falls back to the raw route id when the backend could not resolve a route name', () => {
     const orphanVehicle = { ...VEHICLES[0], routeId: 'ORPHAN-ROUTE', routeName: null };
     setup({ vehicles: [orphanVehicle] });

@@ -10,7 +10,12 @@ vi.mock('@/hooks/use-enrollment-requests', () => ({
   useEnrollmentRequestCount: vi.fn(() => ({ data: 0 })),
 }));
 
+vi.mock('@/hooks/use-custom-routes', () => ({
+  useCustomRoutePendingCount: vi.fn(() => ({ data: 0 })),
+}));
+
 import { useEnrollmentRequestCount } from '@/hooks/use-enrollment-requests';
+import { useCustomRoutePendingCount } from '@/hooks/use-custom-routes';
 
 function makeClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -105,6 +110,24 @@ describe('AppShell', () => {
     renderShell({ role: 'admin', path: '/manager/dashboard' });
 
     expect(screen.getByRole('link', { name: 'Enrollments' })).toBeInTheDocument();
+  });
+
+  it('offers Custom routes to a manager, and not to a super-admin', () => {
+    renderShell({ role: 'admin', path: '/manager/dashboard' });
+    expect(screen.getByRole('link', { name: 'Custom routes' })).toHaveAttribute('href', '/manager/custom-routes');
+  });
+
+  it('counts custom routes waiting for the manager to confirm', () => {
+    useCustomRoutePendingCount.mockReturnValue({ data: 2 });
+    renderShell({ role: 'admin', path: '/manager/dashboard' });
+    expect(screen.getByRole('link', { name: 'Custom routes (2 pending)' })).toHaveTextContent('2');
+    useCustomRoutePendingCount.mockReturnValue({ data: 0 });
+  });
+
+  it('does not ask for the custom-route count when a super-admin is signed in', () => {
+    renderShell({ role: 'super-admin', path: '/dashboard' });
+    expect(useCustomRoutePendingCount).toHaveBeenCalledWith({ enabled: false });
+    expect(screen.queryByRole('link', { name: /custom routes/i })).toBeNull();
   });
 
   it('does not ask for a manager count when a super-admin is signed in', () => {

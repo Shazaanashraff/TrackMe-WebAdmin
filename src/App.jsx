@@ -19,6 +19,7 @@ import { RoutesPage } from './pages/RoutesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ManagerDashboardPage } from './pages/ManagerDashboardPage';
 import { ManagerVehiclesPage } from './pages/ManagerVehiclesPage';
+import { ManagerCustomRoutesPage } from './pages/ManagerCustomRoutesPage';
 import { ManagerTrackingPage } from './pages/ManagerTrackingPage';
 import { ManagerAccountsPage } from './pages/ManagerAccountsPage';
 import { ManagerRequestsPage } from './pages/ManagerRequestsPage';
@@ -94,6 +95,7 @@ function ProtectedShell({
         <Route path="/" element={<Navigate to="/manager/dashboard" replace />} />
         <Route path="/manager/dashboard" element={<ManagerDashboardPage />} />
         <Route path="/manager/vehicles" element={<ManagerVehiclesPage />} />
+        <Route path="/manager/custom-routes" element={<ManagerCustomRoutesPage />} />
         <Route path="/manager/tracking" element={<ManagerTrackingPage />} />
         <Route path="/manager/accounts" element={<ManagerAccountsPage />} />
         <Route path="/manager/requests" element={<ManagerRequestsPage />} />

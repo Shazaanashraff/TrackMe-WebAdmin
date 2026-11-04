@@ -3,9 +3,10 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Activity, Route as RouteIcon, Settings,
   Bus as VehicleIcon, MapPin, UserCog, LogOut, Inbox, Code, ClipboardList,
-  ChevronLeft, ChevronRight, Download,
+  ChevronLeft, ChevronRight, Download, Waypoints,
 } from 'lucide-react';
 import { useEnrollmentRequestCount } from '@/hooks/use-enrollment-requests';
+import { useCustomRoutePendingCount } from '@/hooks/use-custom-routes';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,6 +33,7 @@ export const SUPER_ADMIN_NAV = [
 export const MANAGER_NAV = [
   { label: 'Overview', path: '/manager/dashboard', icon: LayoutDashboard },
   { label: 'Vehicles', path: '/manager/vehicles', icon: VehicleIcon },
+  { label: 'Custom routes', path: '/manager/custom-routes', icon: Waypoints },
   { label: 'Live tracking', path: '/manager/tracking', icon: MapPin },
   { label: 'Drivers', path: '/manager/accounts', icon: UserCog },
   { label: 'Enrollments', path: '/manager/requests', icon: Inbox },
@@ -161,7 +163,12 @@ export function AppShell({
   // Pending enrolment requests waiting on this manager. Super-admins own no
   // drivers, so the call is skipped for them entirely.
   const { data: pendingEnrollments = 0 } = useEnrollmentRequestCount({ enabled: !isSuperAdmin });
-  const navBadges = { '/manager/requests': pendingEnrollments };
+  // Custom routes whose rides are all in and now wait on this manager to confirm.
+  const { data: routesToReview = 0 } = useCustomRoutePendingCount({ enabled: !isSuperAdmin });
+  const navBadges = {
+    '/manager/requests': pendingEnrollments,
+    '/manager/custom-routes': routesToReview,
+  };
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {

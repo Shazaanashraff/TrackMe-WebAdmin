@@ -24,6 +24,12 @@ export const qk = {
     all: () => ['system-routes'],
     list: (params = {}) => ['system-routes', params],
   },
+  customRoutes: {
+    all: () => ['custom-routes'],
+    list: (status = 'all') => ['custom-routes', 'list', status],
+    detail: (routeId) => ['custom-routes', 'detail', routeId],
+    count: () => ['custom-routes', 'count'],
+  },
   // Not under 'routes': that prefix already holds the assignable-routes list.
   routeDetail: (routeId) => ['route-detail', routeId],
   vehicles: {

@@ -45,6 +45,9 @@ const MODULES = [
   { doc: 'docs/modules/ACCOUNTS.md', label: 'accounts', match: [
     /ManagersPage/, /ManagerAccountsPage/, /^src\/hooks\/use-managers/,
   ]},
+  { doc: 'docs/modules/CUSTOM_ROUTES.md', label: 'custom-routes', match: [
+    /ManagerCustomRoutesPage/, /CustomRoutePreviewModal/, /^src\/hooks\/use-custom-routes/,
+  ]},
   { doc: 'docs/modules/BUSES.md', label: 'buses', match: [
     /ManagerBusesPage/, /^src\/hooks\/use-buses/,
   ]},

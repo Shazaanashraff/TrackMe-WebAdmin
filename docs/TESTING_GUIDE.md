@@ -152,7 +152,7 @@ These sit on top of the Phase 1/2/4 infra (persister, `gcTime` 24h, `AsyncSectio
 |---|---|---|---|---|
 | lib/polyline.js decodePolyline | unit (Vitest) | src/lib/__tests__/polyline.test.js | canonical round trip, empty/missing input | polyline decode logic changes |
 | ManagerBusesPage route-assignment toggle | RTL (Vitest) | src/pages/__tests__/ManagerBusesPage.test.jsx | submits routeMode CUSTOM with no routeId, EXISTING with routeId, custom mode skips route requirement | create-bus wizard or routeMode contract changes |
-| Full custom-route flow (mocked backend) | e2e (Playwright) | e2e/custom-routes.spec.ts | create CUSTOM driver request with routeMode CUSTOM and no routeId | end-to-end custom-route UX changes |
+| Full custom-route flow (mocked backend) | e2e (Playwright) | e2e/custom-routes.spec.ts | create a vehicle with `routeMode: CUSTOM` and no route id; open Custom routes, review a ready route, cannot confirm until named, confirm with name/from/to and see it Live | end-to-end custom-route UX changes |
 
 ## Settings
 | Item (fn / flow) | Test type | Test file | Cases covered | Update when |
@@ -262,3 +262,12 @@ Setup: `npm run test` (Vitest, jsdom) and `npm run test:e2e` (Playwright, mocks 
 
 Regenerate the auto-generated catalog (`npm run devkit:catalog` from the repo root) whenever a
 test is added or renamed, so `tools/devkit/docs/TEST_CATALOG.md`'s gap report stays honest.
+
+## Custom routes (review and confirm - docs/modules/CUSTOM_ROUTES.md)
+| Item | Test type | Test file | Cases covered | Update when |
+|---|---|---|---|---|
+| CustomRoutePreviewModal | unit (Vitest + RTL, map mocked) | src/components/__tests__/CustomRoutePreviewModal.test.jsx | title (new line vs first review); distance / stops / time / % agree; route drawn as a thick line over a darker outline; one marker per stop; per-ride thin lines only when "Show all rides" is on; "rides differ" warning shown only for `RUNS_DISAGREE`; placeholder `Recording…` not shown as a name; Confirm disabled until named and on an invalid fare; confirm sends name / endpoints / fare / edited stops (fare omitted when blank); a stop can be removed; no-stops message and still confirmable; Record more rides panel reports the choice; Cancel; server error; actions disabled while saving; renders nothing when closed | the review modal changes |
+| ManagerCustomRoutesPage | unit (Vitest + RTL, hooks mocked) | src/pages/__tests__/ManagerCustomRoutesPage.test.jsx | status wording ("ride 3 of 5" never past the total, Ready to review, Live); routes listed with vehicle and ride count; placeholder name hidden; "rides differ" flag; Review only on a ready route and Re-record only on a live one; empty state; review opens for the chosen route and confirms through the hook; modal closes on success and stays open on failure; more rides through the hook; re-record asks first and says the live route stays up | the page or its actions change |
+| use-custom-routes hooks | unit (Vitest, api mocked) | src/hooks/__tests__/use-custom-routes.test.jsx | list by status under its own key; polling interval; pending count reduced to a number; count not fetched when disabled; confirm passes route id separately and refreshes list + vehicles + assignable routes; record-more and re-record call the API; a failed confirm surfaces the error and refreshes nothing | the hooks or query keys change |
+| Vehicles table - custom route state | unit (Vitest + RTL) | src/pages/__tests__/ManagerVehiclesPage.test.jsx | "Custom route - recording 2 of 5", "ready to review", and a live custom route shown by its name | the route column changes |
+| AppShell nav | unit (Vitest + RTL) | src/layout/__tests__/AppShell.test.jsx | Custom routes link for a manager and not a super-admin; pending count on the link; count not requested for a super-admin | the nav changes |

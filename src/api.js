@@ -374,6 +374,24 @@ export const adminApi = {
   // the correct source for any "assign a route to my vehicle" dropdown.
   getManagerAssignableRoutes: () => request('/api/manager/routes'),
 
+  // Driver-recorded custom routes: progress, review and confirm.
+  getManagerCustomRoutes: (status) =>
+    request(`/api/manager/custom-routes${status ? `?status=${status}` : ''}`),
+  getManagerCustomRoute: (routeId) => request(`/api/manager/custom-routes/${routeId}`),
+  getCustomRoutePendingCount: () => request('/api/manager/custom-routes/count'),
+  confirmCustomRoute: (routeId, payload) =>
+    request(`/api/manager/custom-routes/${routeId}/confirm`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload)
+    }),
+  recordMoreRides: (routeId, extraRuns) =>
+    request(`/api/manager/custom-routes/${routeId}/record-more`, {
+      method: 'POST',
+      body: JSON.stringify({ extraRuns })
+    }),
+  reRecordCustomRoute: (routeId) =>
+    request(`/api/manager/custom-routes/${routeId}/rerecord`, { method: 'POST' }),
+
   // The full route document, including `managerId` and `qrEnabled`, which the
   // assignable-routes list leaves out.
   getRoute: (routeId) => request(`/api/routes/${routeId}`),

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { PageHeader } from '@/components/shared/page-header';
 import { DataTable } from '@/components/shared/data-table';
 import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { StaleChip } from '@/components/shared/stale-chip';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FormDialog } from '@/components/shared/form-dialog';
@@ -69,6 +70,16 @@ function validateCreate(form, vehicles = []) {
   }
   return null;
 }
+
+// A custom route that is not live yet has only a placeholder name, so the vehicle
+// says where the route is instead.
+const customRouteState = (vehicle) => {
+  if (vehicle.routeOrigin !== 'RECORDED' || vehicle.routeStatus === 'ACTIVE') return null;
+  if (vehicle.routeStatus === 'PENDING_REVIEW') return 'Custom route · ready to review';
+  const done = vehicle.routeProgress?.acceptedRuns ?? 0;
+  const total = vehicle.routeProgress?.requiredRuns ?? 5;
+  return `Custom route · recording ${done} of ${total}`;
+};
 
 // Stored values are upper-case enums; show them the way a person would write them.
 const sentenceCase = (value) => (value
@@ -304,6 +315,8 @@ export function ManagerVehiclesPage() {
       cell: (i) => {
         const routeId = i.getValue();
         if (!routeId) return <span className="text-muted-foreground">Not set</span>;
+        const state = customRouteState(i.row.original);
+        if (state) return <Badge variant="secondary">{state}</Badge>;
         const routeName = i.row.original.routeName;
         return routeName ? `${routeName} (${routeId})` : routeId;
       },
@@ -344,7 +357,8 @@ export function ManagerVehiclesPage() {
     const driverName = vehicle.driverId?.name;
     const orgName = vehicle.organization?.name;
     const routeLabel = vehicle.routeId
-      ? (vehicle.routeName ? `${vehicle.routeName} (${vehicle.routeId})` : vehicle.routeId)
+      ? (customRouteState(vehicle)
+        || (vehicle.routeName ? `${vehicle.routeName} (${vehicle.routeId})` : vehicle.routeId))
       : 'Not set';
 
     return (
@@ -535,7 +549,7 @@ export function ManagerVehiclesPage() {
 
             {createForm.routeMode === 'CUSTOM' ? (
               <Alert>
-                <AlertDescription>No route needed yet. The driver will record the route by driving it.</AlertDescription>
+                <AlertDescription>No route needed yet. Your driver records it on their first 5 rides, then you review and confirm it under Custom routes.</AlertDescription>
               </Alert>
             ) : (
               <div className="space-y-1.5">
