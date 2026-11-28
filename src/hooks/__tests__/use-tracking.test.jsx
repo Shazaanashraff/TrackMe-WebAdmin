@@ -111,6 +111,43 @@ describe('live tracking merge helpers', () => {
     }, now)).toBe('stale');
   });
 
+  // Issue #140: on the render right after a selection change the previous
+  // vehicle's socket record is still in state. Merging it into the new row gave
+  // two rows one ID, and the page then snapped back to the first vehicle.
+  it('never merges the previous vehicle\'s socket record into a newly selected one', async () => {
+    mocks.getManagerFleetLive.mockResolvedValue({
+      data: [
+        REST_RECORD,
+        { vehicleId: 'VH-002', live: false, location: null, vehicle: { vehicleId: 'VH-002' }, driver: null },
+      ],
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const renderedIds = [];
+    const { result, rerender } = renderHook(
+      ({ vehicleId }) => {
+        const tracking = useManagerFleetTracking(vehicleId);
+        renderedIds.push(tracking.fleet.map((record) => record.vehicleId));
+        return tracking;
+      },
+      { wrapper, initialProps: { vehicleId: 'VH-001' } },
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    act(() => mocks.listeners.connect());
+    // The socket ack has been merged into the first row.
+    await waitFor(() => expect(result.current.fleet[0].live).toBe(true));
+
+    renderedIds.length = 0;
+    rerender({ vehicleId: 'VH-002' });
+    await waitFor(() => expect(result.current.fleet[1].live).toBe(true));
+
+    expect(renderedIds.length).toBeGreaterThan(0);
+    renderedIds.forEach((ids) => expect(ids).toEqual(['VH-001', 'VH-002']));
+  });
+
   it('subscribes the selected vehicle, switches rooms, and cleans up the socket', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }) => (

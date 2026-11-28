@@ -65,6 +65,12 @@ the fleet snapshot and polling fallback.
 | Env | `VITE_API_URL` / `VITE_SANDBOX_API_URL` | Resolved dynamically through `getApiBaseUrl()` so Developer Mode's sandbox toggle also moves the socket. |
 | Env | `VITE_GOOGLE_MAPS_KEY` | Browser-restricted Google Maps JavaScript API key. `VITE_GOOGLE_MAPS_API_KEY` is also accepted. |
 
+**Deploying:** `VITE_GOOGLE_MAPS_KEY` must be set in the hosting provider's **Production**
+environment before the build, not just in a local `.env` — Vite inlines it at build time, so
+changing it needs a redeploy. Restrict it by HTTP referrer (include the live domain) and to the Maps
+JavaScript API. A production build without it shows “Map unavailable” and logs one console warning
+naming the variable (`src/lib/googleMaps.js`).
+
 The full event and authorization contract is in
 [`TrackMe-backend/docs/modules/REALTIME.md`](../../../TrackMe-backend/docs/modules/REALTIME.md).
 
@@ -144,7 +150,7 @@ is about the account.
   `useMapsLibrary` must therefore be keyed by library name.
 - Google Maps needs network access and a browser-restricted Maps JavaScript API key, independent
   of the TrackMe API. If the key is missing, telemetry and fleet selection remain available while
-  the map shows explicit configuration guidance.
+  the map area shows a neutral “Map unavailable” card.
 
 ## 8. Tests covering this module
 
@@ -152,7 +158,8 @@ is about the account.
 |---|---|---|
 | API | `src/__tests__/api.test.js` | manager fleet live endpoint path. |
 | Unit | `src/lib/__tests__/tracking-socket.test.js` | active API-mode URL, auth, event names and payloads. |
-| Unit | `src/hooks/__tests__/use-tracking.test.jsx` | REST/socket freshness merge and live/stale/offline classification. |
+| Unit | `src/hooks/__tests__/use-tracking.test.jsx` | REST/socket freshness merge, live/stale/offline classification, and that one vehicle’s socket record is never merged into another’s row. |
+| Unit | `src/lib/__tests__/googleMaps.test.js` | key and alias resolution; one production-only warning when the key is missing. |
 | RTL | `src/pages/__tests__/ManagerTrackingPage.test.jsx` | Google map/markers, missing-key guidance, telemetry, selection, first-fix state, socket fallback, loading/error/empty states, the `?vehicle=` deep link, and that no map is mounted unless a vehicle is live or stale. |
 | RTL | `src/pages/__tests__/ManagerAccountsPage.test.jsx` | the drivers directory Location column: live, stale, offline, missing from the snapshot, no vehicle, and the link it builds. |
 | RTL | `src/__tests__/App.test.jsx`, `src/layout/__tests__/AppShell.test.jsx` | manager route and navigation entry. |
