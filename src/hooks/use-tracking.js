@@ -188,7 +188,10 @@ export function useManagerFleetTracking(selectedVehicleId) {
   const fleet = useMemo(() => {
     const records = fleetQ.data?.data || [];
     return records.map((record) => (
-      record.vehicleId === selectedVehicleId
+      // On the render right after a selection change, `socketRecord` still
+      // holds the previous vehicle until the effect above clears it. Merging it
+      // would give the new row the old vehicle's ID (issue #140).
+      record.vehicleId === selectedVehicleId && socketRecord?.vehicleId === selectedVehicleId
         ? mergeLiveRecord(record, socketRecord)
         : record
     ));

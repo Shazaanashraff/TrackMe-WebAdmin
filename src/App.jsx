@@ -155,7 +155,7 @@ export function LoginShell({ auth, setAuth }) {
       error={error}
       roleTitle="Sign In"
       usernameLabel="Manager Email"
-      usernamePlaceholder="manager@trackme.com"
+      usernamePlaceholder="manager@pingo.lk"
       submitLabel="Sign In"
       onForgotPassword={() => navigate('/forgot-password')}
     />

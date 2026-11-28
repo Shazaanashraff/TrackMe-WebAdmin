@@ -21,6 +21,12 @@ describe('LoginPage', () => {
     expect(screen.getByRole('img', { name: /route network map of sri lanka/i })).toBeInTheDocument();
   });
 
+  it('shows a Pingo example address in the email box (issue #139)', () => {
+    render(<LoginPage onLogin={vi.fn()} loading={false} error="" />);
+
+    expect(screen.getByLabelText(/^Email/)).toHaveAttribute('placeholder', 'manager@pingo.lk');
+  });
+
   it('renders a second, decorative route map for the mobile background layer (issue #79)', () => {
     const { container } = render(<LoginPage onLogin={vi.fn()} loading={false} error="" />);
 

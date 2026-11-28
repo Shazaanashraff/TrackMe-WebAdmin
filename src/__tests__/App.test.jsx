@@ -98,6 +98,7 @@ describe('App — unauthenticated', () => {
     renderApp('/dashboard');
 
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Manager Email/i)).toHaveAttribute('placeholder', 'manager@pingo.lk');
   });
 });
 

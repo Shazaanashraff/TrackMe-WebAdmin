@@ -18,6 +18,20 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-11-28 — Open issues: tracking selection, favicon, login placeholder, maps key warning
+- **Branch:** issue/136-141-open-fixes
+- **Modules touched:** [TRACKING](modules/TRACKING.md), [AUTH](modules/AUTH.md)
+- **What changed:**
+  - Live tracking: clicking another van no longer snaps back to the first one (#140).
+  - Favicon is the Pingo pin-and-van mark, redrawn as SVG from the driver app icon (#137).
+  - Login email placeholder is `manager@pingo.lk` (#139).
+  - A production build without `VITE_GOOGLE_MAPS_KEY` logs one console warning; deploy note added to README and TRACKING (#141, code and docs part only).
+- **Why:** GitHub issues #137, #139, #140, #141.
+- **Contract impact:** none.
+- **Tests:** `use-tracking`, `LoginPage`, `App` tests extended; new `lib/__tests__/googleMaps.test.js`.
+- **Docs updated:** README, TRACKING.md, TESTING_GUIDE rows.
+- **Follow-ups / known issues:** #141 still needs the key set in Vercel Production and a redeploy. #138 waits on a destination for driver requests (no backend endpoint). #136 was already fixed by `f44af46`.
+
 ## 2026-10-26 — Landing: real app screens in the phone and the laptop
 - **Branch:** feature/landing-journey
 - **Modules touched:** [LANDING](modules/LANDING.md)

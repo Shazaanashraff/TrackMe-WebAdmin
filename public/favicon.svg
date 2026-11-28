@@ -1,4 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <rect width="32" height="32" rx="8" fill="#0f766e"/>
-  <path d="M8.5 9.5h15v3.6h-5.7V23h-3.6V13.1H8.5z" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 95 420 420" width="32" height="32">
+  <!-- The Pingo mark (a map pin over a van), redrawn from the driver app's icon. -->
+  <rect x="190" y="95" width="420" height="420" rx="92" fill="#1b2033"/>
+  <rect x="223" y="279" width="354" height="162" rx="34" fill="#ffffff"/>
+  <path d="M364 275h72l-36 34z" fill="#1b2033"/>
+  <g fill="#1b2033">
+    <rect x="250" y="306" width="69" height="58" rx="12"/>
+    <rect x="335" y="306" width="69" height="58" rx="12"/>
+    <rect x="420" y="306" width="69" height="58" rx="12"/>
+    <rect x="504" y="306" width="46" height="58"/>
+    <circle cx="311.5" cy="444" r="42"/>
+    <circle cx="488.5" cy="444" r="42"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="311.5" cy="444" r="29"/>
+    <circle cx="488.5" cy="444" r="29"/>
+    <path d="M400 295L364 257A65.5 65.5 0 1 1 436 257Z"/>
+  </g>
+  <circle cx="400" cy="202" r="27" fill="#1b2033"/>
 </svg>

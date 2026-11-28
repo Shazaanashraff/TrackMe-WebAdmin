@@ -44,7 +44,7 @@ export function LoginPage({
   error,
   roleTitle = 'Sign in',
   usernameLabel = 'Email',
-  usernamePlaceholder = 'manager@trackme.com',
+  usernamePlaceholder = 'manager@pingo.lk',
   submitLabel = 'Sign in'
 }) {
   const [form, setForm] = useState({ email: '', password: '', rememberMe: true });
