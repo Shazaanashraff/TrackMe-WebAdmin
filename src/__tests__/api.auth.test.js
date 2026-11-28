@@ -196,6 +196,21 @@ describe('api.js request layer', () => {
     expect(readStoredAuth()).not.toBeNull();
   });
 
+  it.each([
+    ['the network drops', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the server errors', () => Promise.resolve(jsonResponse({ message: 'Bad gateway' }, 502))],
+  ])('keeps the session when %s during a refresh', async (_label, refreshResult) => {
+    writeStoredAuth({ token: 'expired-token', refreshToken: 'refresh-1', user: { role: 'admin' } }, true);
+    global.fetch
+      .mockResolvedValueOnce(jsonResponse({ message: 'Not authorized, token failed' }, 401))
+      .mockImplementationOnce(refreshResult);
+
+    await expect(adminApi.getManagers()).rejects.toThrow('Not authorized, token failed');
+
+    expect(readStoredAuth().refreshToken).toBe('refresh-1');
+    expect(locationAssignSpy).not.toHaveBeenCalled();
+  });
+
   it('surfaces only the first field-validation error when the backend returns multiple', async () => {
     global.fetch.mockResolvedValueOnce(
       jsonResponse(
@@ -258,5 +273,121 @@ describe('api.js request layer', () => {
 
     const [url] = global.fetch.mock.calls[0];
     expect(url).toMatch(/^http:\/\/localhost:5000\//);
+  });
+});
+
+describe('api.js sign-in and refresh-token rotation (issue #143)', () => {
+  const seed = () => writeStoredAuth(
+    { token: 'access-1', refreshToken: 'refresh-1', user: { role: 'admin' } },
+    true
+  );
+  const rotated = { accessToken: 'access-2', refreshToken: 'refresh-2' };
+  // What another tab leaves in storage after it has refreshed.
+  const rotateElsewhere = () => writeStoredAuth(
+    { token: 'access-9', refreshToken: 'refresh-9', user: { role: 'admin' } },
+    true
+  );
+
+  afterEach(() => {
+    delete window.navigator.locks;
+  });
+
+  it.each([true, false])('sends rememberMe=%s with the login request', async (rememberMe) => {
+    global.fetch.mockResolvedValueOnce(jsonResponse({ accessToken: 'a', user: { role: 'admin' } }));
+
+    await adminApi.login('manager@pingo.lk', 'secret', rememberMe);
+
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
+      email: 'manager@pingo.lk', password: 'secret', rememberMe
+    });
+  });
+
+  it('refreshSession stores the rotated pair and keeps the remember-me choice', async () => {
+    seed();
+    global.fetch.mockResolvedValueOnce(jsonResponse(rotated));
+
+    const session = await adminApi.refreshSession();
+
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ refreshToken: 'refresh-1' });
+    expect(session).toMatchObject({ token: 'access-2', refreshToken: 'refresh-2', rememberMe: true });
+    expect(readStoredAuth()).toEqual(session);
+  });
+
+  it('refreshSession rejects with the HTTP status when the token is refused', async () => {
+    seed();
+    global.fetch.mockResolvedValueOnce(jsonResponse({ message: 'Invalid refresh token' }, 401));
+
+    await expect(adminApi.refreshSession()).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('uses the tokens from another tab when its own refresh loses the race', async () => {
+    seed();
+    global.fetch.mockImplementationOnce(() => {
+      rotateElsewhere();
+      return Promise.resolve(jsonResponse({ message: 'Invalid refresh token' }, 401));
+    });
+
+    await expect(adminApi.refreshSession()).resolves.toMatchObject({ refreshToken: 'refresh-9' });
+    expect(readStoredAuth().refreshToken).toBe('refresh-9');
+  });
+
+  it('does not spend the old token if another tab refreshed while it waited for the lock', async () => {
+    seed();
+    const request = vi.fn((_name, task) => {
+      rotateElsewhere();
+      return Promise.resolve().then(task);
+    });
+    Object.defineProperty(window.navigator, 'locks', { configurable: true, value: { request } });
+
+    await expect(adminApi.refreshSession()).resolves.toMatchObject({ refreshToken: 'refresh-9' });
+
+    expect(request).toHaveBeenCalledWith('admin-auth-refresh', expect.any(Function));
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not bring back a session that was signed out while the refresh was in flight', async () => {
+    seed();
+    global.fetch.mockImplementationOnce(() => {
+      window.localStorage.clear();
+      return Promise.resolve(jsonResponse(rotated));
+    });
+
+    await expect(adminApi.refreshSession()).resolves.toBeNull();
+    expect(readStoredAuth()).toBeNull();
+  });
+
+  it('logout revokes the session on the server with the access token', async () => {
+    global.fetch.mockResolvedValueOnce(jsonResponse({ success: true }));
+
+    await adminApi.logout({ token: 'access-1', refreshToken: 'refresh-1' });
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    const [url, options] = global.fetch.mock.calls[0];
+    expect(url).toContain('/api/auth/logout');
+    expect(options.method).toBe('POST');
+    expect(options.headers.Authorization).toBe('Bearer access-1');
+  });
+
+  it('logout refreshes an expired access token first, without storing the result', async () => {
+    const expired = `x.${btoa(JSON.stringify({ exp: 1 }))}.x`;
+    global.fetch
+      .mockResolvedValueOnce(jsonResponse(rotated))
+      .mockResolvedValueOnce(jsonResponse({ success: true }));
+
+    await adminApi.logout({ token: expired, refreshToken: 'refresh-1' });
+
+    expect(global.fetch.mock.calls[1][0]).toContain('/api/auth/logout');
+    expect(global.fetch.mock.calls[1][1].headers.Authorization).toBe('Bearer access-2');
+    expect(readStoredAuth()).toBeNull();
+  });
+
+  it.each([
+    ['offline', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['refused', () => Promise.resolve(jsonResponse({ message: 'Not authorized, token failed' }, 401))],
+  ])('logout never fails or redirects when %s', async (_label, result) => {
+    global.fetch.mockImplementationOnce(result);
+
+    await expect(adminApi.logout({ token: 'access-1' })).resolves.toBeUndefined();
+    expect(locationAssignSpy).not.toHaveBeenCalled();
   });
 });

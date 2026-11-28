@@ -120,7 +120,7 @@ export function LoginShell({ auth, setAuth }) {
     setLoading(true);
     setError('');
     try {
-      const response = await adminApi.login(email, password);
+      const response = await adminApi.login(email, password, rememberMe);
       if (!['super-admin', 'admin'].includes(response?.user?.role)) {
         throw new Error('Access denied. This portal is reserved for authorized Pingo administrative accounts.');
       }
@@ -187,17 +187,11 @@ export default function App() {
 
       if (storedAuth.refreshToken) {
         try {
-          const refreshedAuth = await adminApi.refreshToken(storedAuth.refreshToken);
-          const normalizedAuth = writeStoredAuth({
-            ...storedAuth,
-            ...refreshedAuth,
-            token: refreshedAuth?.token || refreshedAuth?.accessToken || null,
-            accessToken: refreshedAuth?.accessToken || refreshedAuth?.token || null,
-            refreshToken: refreshedAuth?.refreshToken || storedAuth.refreshToken
-          }, storedAuth.rememberMe);
+          // Null means it was signed out, here or in another tab, meanwhile.
+          const refreshedAuth = await adminApi.refreshSession();
 
           if (!cancelled) {
-            setAuth(normalizedAuth);
+            setAuth(refreshedAuth);
           }
         } catch (err) {
           // Only a genuine rejection means the session is dead. A network error,
@@ -229,20 +223,23 @@ export default function App() {
   }, []);
 
   const handleLogout = () => {
+    const endingAuth = readStoredAuth();
     clearStoredAuth();
     clearPersistedQueryCache();
     setAuth(null);
     toast('Logged out successfully');
+    if (endingAuth) adminApi.logout(endingAuth);
   };
 
   // Lets a settings page reflect a saved profile change (e.g. a new name)
   // immediately — in the topbar and on reload — without a full re-login.
+  // Merged into what is stored, not into React state: state still holds the
+  // tokens from page load, and writing those back would undo every rotation.
   const updateStoredUser = (patch) => {
-    setAuth((prev) => {
-      if (!prev) return prev;
-      const merged = { ...prev, user: { ...prev.user, ...patch } };
-      return writeStoredAuth(merged, prev.rememberMe);
-    });
+    const current = readStoredAuth();
+    if (!current) return;
+    const merged = { ...current, user: { ...current.user, ...patch } };
+    setAuth(writeStoredAuth(merged, current.rememberMe));
   };
 
   const triggerRefresh = () => {

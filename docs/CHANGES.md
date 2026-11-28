@@ -18,6 +18,20 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-11-28 — Sessions: stop early sign-outs, send Remember me (issue #143, web part)
+- **Branch:** issue/143-remember-me-sessions
+- **Modules touched:** [AUTH](modules/AUTH.md)
+- **What changed:**
+  - Saving a profile change no longer writes page-load tokens back over rotated ones.
+  - Tabs take turns refreshing (Web Locks) and never overwrite or clear tokens another tab just stored.
+  - A refresh that fails because of the network or a server error no longer signs the user out.
+  - Sign out now calls `POST /api/auth/logout`; login now sends `rememberMe`.
+- **Why:** GitHub issue #143: manager sessions end too soon.
+- **Contract impact:** login body gains `rememberMe`. The backend reads it from its own `issue/143-remember-me-sessions` change; until that is deployed it is ignored.
+- **Tests:** `api.auth`, `App` and `e2e/login` tests extended.
+- **Docs updated:** AUTH.md (rotation rules, session lengths, storage trade-off), TESTING_GUIDE rows.
+- **Follow-ups / known issues:** the backend change (remember-me lifetimes and absolute cap, revoke on deactivation, env examples) must be deployed too. The 30/90 day window is the issue's suggestion, to be confirmed. Still one session per account.
+
 ## 2026-11-28 — Open issues: tracking selection, favicon, login placeholder, maps key warning
 - **Branch:** issue/136-141-open-fixes
 - **Modules touched:** [TRACKING](modules/TRACKING.md), [AUTH](modules/AUTH.md)

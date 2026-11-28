@@ -66,6 +66,8 @@ export async function mockAuthBackend(
     route.fulfill(json(body, status));
   });
 
+  await page.route('**/api/auth/logout', (route) => route.fulfill(json({ success: true })));
+
   await page.route('**/api/auth/forgot-password/request-otp', (route) => {
     const { status = 200, body = { success: true } } = opts.requestOtpResponse ?? {};
     route.fulfill(json(body, status));
