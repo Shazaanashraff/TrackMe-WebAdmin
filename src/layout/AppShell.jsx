@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Activity, Route as RouteIcon, Settings,
   Bus as VehicleIcon, MapPin, UserCog, LogOut, Inbox, Code, ClipboardList,
-  ChevronLeft, ChevronRight,
+  ChevronLeft, ChevronRight, Download,
 } from 'lucide-react';
 import { useEnrollmentRequestCount } from '@/hooks/use-enrollment-requests';
 import { cn } from '@/lib/utils';
@@ -18,14 +18,15 @@ import { SandboxBanner } from './SandboxBanner';
 const SIDEBAR_KEY = 'webadmin-sidebar-collapsed';
 
 export const SUPER_ADMIN_NAV = [
-  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-  { label: 'Managers', path: '/managers', icon: Users },
-  { label: 'Operations', path: '/operations', icon: Activity },
-  { label: 'Routes', path: '/routes', icon: RouteIcon },
-  { label: 'Enrollment form', path: '/enrollment-form', icon: ClipboardList },
-  { label: 'Settings', path: '/settings', icon: Settings },
+  { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
+  { label: 'Managers', path: '/admin/managers', icon: Users },
+  { label: 'Operations', path: '/admin/operations', icon: Activity },
+  { label: 'Routes', path: '/admin/routes', icon: RouteIcon },
+  { label: 'Enrollment form', path: '/admin/enrollment-form', icon: ClipboardList },
+  { label: 'App releases', path: '/admin/releases', icon: Download },
+  { label: 'Settings', path: '/admin/settings', icon: Settings },
   // Compiled out of production builds — Developer Mode is dev-only by construction.
-  ...(import.meta.env.DEV ? [{ label: 'Developer', path: '/developer', icon: Code }] : []),
+  ...(import.meta.env.DEV ? [{ label: 'Developer', path: '/admin/developer', icon: Code }] : []),
 ];
 
 export const MANAGER_NAV = [

@@ -53,4 +53,9 @@ export const qk = {
     manager: () => ['enrollment-schema', 'manager'],
     organization: (organizationId) => ['enrollment-schema', 'organization', organizationId],
   },
+  appReleases: {
+    all: () => ['app-releases'],
+    public: () => ['app-releases', 'public'],
+    history: (app) => ['app-releases', 'history', app],
+  },
 };

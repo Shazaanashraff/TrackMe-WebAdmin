@@ -107,6 +107,38 @@
   --shadow-float: 0 1px 3px rgb(0 0 0 / 0.6), 0 12px 32px -14px rgb(0 0 0 / 0.8);
 }
 
+/* ─── Landing page tokens ────────────────────────────────────────────────────
+   The public "/" page renders before login, with no theme toggle in reach, so
+   its dark hero / light body sections are a fixed design — not the visitor's
+   OS preference or a stored admin `.dark` class leaking in from a previous
+   session on this browser. `.landing-dark` / `.landing-light` restate the
+   same Atlas hex values under their own `--lp-*` names so they're immune to
+   an ancestor `.dark`. Used via Tailwind arbitrary values (`bg-[var(--lp-bg)]`). */
+.landing-dark {
+  --lp-bg: #080c11;
+  --lp-surface: #111820;
+  --lp-border: #1e2733;
+  --lp-foreground: #e8eef4;
+  --lp-muted-foreground: #8a97a6;
+  --lp-primary: #2dd4bf;
+  --lp-primary-hover: #5eead4;
+  --lp-primary-foreground: #04211d;
+  --lp-primary-soft: #0c2e2a;
+}
+
+.landing-light {
+  --lp-bg: #e8edf1;
+  --lp-surface: #ffffff;
+  --lp-surface-muted: #f6f8fa;
+  --lp-border: #e3e8ee;
+  --lp-foreground: #0b1220;
+  --lp-muted-foreground: #5b6875;
+  --lp-primary: #0f766e;
+  --lp-primary-hover: #115e59;
+  --lp-primary-foreground: #ffffff;
+  --lp-primary-soft: #d6f0ec;
+}
+
 /* ─── Manager portal typography ─────────────────────────────────────────────
    Managers get one typeface throughout, the way ShuttleGo-WebAdmin does it:
    a single family everything inherits, headings included. Uber Move stays the

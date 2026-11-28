@@ -18,7 +18,7 @@ const WESTERN_ROUTE: MockSystemRoute = {
 };
 
 async function drillIntoWestern(page: import('@playwright/test').Page) {
-  await page.goto('/routes');
+  await page.goto('/admin/routes');
   await page.getByText('Western Province', { exact: true }).click();
   await expect(page.getByText('Colombo–Kandy')).toBeVisible();
 }

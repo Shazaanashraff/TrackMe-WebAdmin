@@ -13,7 +13,7 @@ function makeClient() {
 
 function renderTopbar({
   role = 'super-admin',
-  path = '/dashboard',
+  path = '/admin/dashboard',
   onLogout,
   onRefresh,
   onMobileMenuOpen,
@@ -48,9 +48,14 @@ describe('Topbar', () => {
   beforeEach(() => localStorage.clear());
 
   it('shows the correct breadcrumb for the current route', () => {
-    renderTopbar({ path: '/dashboard' });
+    renderTopbar({ path: '/admin/dashboard' });
     expect(screen.getByText('Admin')).toBeInTheDocument();
     expect(screen.getByText('Dashboard')).toBeInTheDocument();
+  });
+
+  it('shows the App Releases breadcrumb label', () => {
+    renderTopbar({ path: '/admin/releases' });
+    expect(screen.getByText('App Releases')).toBeInTheDocument();
   });
 
   it('shows manager breadcrumb root for manager role', () => {
@@ -127,7 +132,7 @@ describe('Topbar', () => {
 
   it('lists navigate items in the command menu', async () => {
     const user = userEvent.setup();
-    renderTopbar({ path: '/dashboard' });
+    renderTopbar({ path: '/admin/dashboard' });
     await user.click(screen.getByRole('button', { name: 'Open command menu' }));
     await waitFor(() => {
       expect(screen.getByRole('option', { name: 'Dashboard' })).toBeInTheDocument();

@@ -22,16 +22,17 @@ import {
 } from '@/components/ui/command';
 
 const ROUTE_LABELS = {
-  '/dashboard': 'Dashboard',
-  '/managers': 'Managers',
-  '/operations': 'Operations',
-  '/routes': 'Routes',
-  '/settings': 'Settings',
+  '/admin/dashboard': 'Dashboard',
+  '/admin/managers': 'Managers',
+  '/admin/operations': 'Operations',
+  '/admin/routes': 'Routes',
+  '/admin/releases': 'App Releases',
+  '/admin/settings': 'Settings',
   '/manager/dashboard': 'Overview',
   '/manager/vehicles': 'Vehicles',
   '/manager/accounts': 'Drivers',
   '/manager/requests': 'Enrollments',
-  '/enrollment-form': 'Enrollment form',
+  '/admin/enrollment-form': 'Enrollment form',
   '/manager/settings': 'Settings',
 };
 
@@ -49,7 +50,7 @@ export function Topbar({ user, navItems, onLogout, onRefresh, onMobileMenuOpen }
   const [commandOpen, setCommandOpen] = useState(false);
 
   const isSuperAdmin = user?.role === 'super-admin';
-  const rootHref = isSuperAdmin ? '/dashboard' : '/manager/dashboard';
+  const rootHref = isSuperAdmin ? '/admin/dashboard' : '/manager/dashboard';
   const rootLabel = isSuperAdmin ? 'Admin' : 'Manager';
   const currentLabel = pageLabel(location.pathname);
   const initials = (user?.name || user?.email || 'U')[0].toUpperCase();

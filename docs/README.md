@@ -13,6 +13,12 @@ The documentation map for web-admin. [`../CLAUDE.md`](../CLAUDE.md) routes you h
   for private-driver enrollment requests, incl. managed-rider-profile account surfacing.
 - **[modules/TRACKING.md](modules/TRACKING.md)** — manager fleet snapshot, selected-vehicle live
   socket stream, map states and authorization.
+- **[modules/LANDING.md](modules/LANDING.md)** — public "/" marketing page, split into one
+  component per section (hero, overview + use-cases, app downloads, Manager/Super Admin split,
+  closing CTA), plus the `/admin/*` route reprefix it originally shipped with.
+- **[modules/APP_RELEASES.md](modules/APP_RELEASES.md)** — driver/rider app download links on the
+  landing page, and the super-admin `/admin/releases` page that registers them. Binaries are
+  committed into `public/downloads/` by hand (see the doc for the hosting-model tradeoff).
 
 The rest are all currently **stubs** — each names its source files and must be filled in by the
 next change touching it:

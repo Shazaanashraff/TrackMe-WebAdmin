@@ -453,5 +453,24 @@ export const adminApi = {
     request(`/api/super-admin/organizations/${organizationId}/enrollment-schema`, {
       method: 'PUT',
       body: JSON.stringify({ fields })
+    }),
+
+  // Public: latest active release per (app, platform) pair, for the landing
+  // page's download section. No auth token required.
+  getAppReleases: () => request('/api/app-releases'),
+
+  createAppRelease: (payload) =>
+    request('/api/app-releases', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+
+  getAppReleaseHistory: (app) =>
+    request(`/api/app-releases/history?app=${encodeURIComponent(app)}`),
+
+  updateAppReleaseStatus: (id, isActive) =>
+    request(`/api/app-releases/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isActive })
     })
 };

@@ -16,7 +16,7 @@ function makeClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
-function renderShell({ role = 'super-admin', path = '/dashboard', onLogout, onRefresh } = {}) {
+function renderShell({ role = 'super-admin', path = '/admin/dashboard', onLogout, onRefresh } = {}) {
   const logout = onLogout ?? vi.fn();
   const refresh = onRefresh ?? vi.fn();
   return render(
@@ -33,8 +33,8 @@ function renderShell({ role = 'super-admin', path = '/dashboard', onLogout, onRe
                 />
               }
             >
-              <Route path="/dashboard" element={<div>sa dashboard</div>} />
-              <Route path="/managers" element={<div>managers page</div>} />
+              <Route path="/admin/dashboard" element={<div>sa dashboard</div>} />
+              <Route path="/admin/managers" element={<div>managers page</div>} />
               <Route path="/manager/dashboard" element={<div>mgr dashboard</div>} />
               <Route path="/manager/route-approvals" element={<div>approvals page</div>} />
             </Route>
@@ -54,11 +54,12 @@ describe('AppShell', () => {
   });
 
   it('renders super-admin nav links', () => {
-    renderShell({ role: 'super-admin', path: '/dashboard' });
+    renderShell({ role: 'super-admin', path: '/admin/dashboard' });
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Managers' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Operations' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Routes' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'App releases' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
   });
 
@@ -81,7 +82,7 @@ describe('AppShell', () => {
   });
 
   it('still offers the Enrollment form to a super-admin', () => {
-    renderShell({ role: 'super-admin', path: '/dashboard' });
+    renderShell({ role: 'super-admin', path: '/admin/dashboard' });
     expect(screen.getByRole('link', { name: 'Enrollment form' })).toBeInTheDocument();
   });
 
@@ -103,13 +104,13 @@ describe('AppShell', () => {
 
   it('does not ask for a manager count when a super-admin is signed in', () => {
     useEnrollmentRequestCount.mockReturnValue({ data: 0 });
-    renderShell({ role: 'super-admin', path: '/dashboard' });
+    renderShell({ role: 'super-admin', path: '/admin/dashboard' });
 
     expect(useEnrollmentRequestCount).toHaveBeenCalledWith({ enabled: false });
   });
 
   it('marks the active route with aria-current="page"', () => {
-    renderShell({ role: 'super-admin', path: '/dashboard' });
+    renderShell({ role: 'super-admin', path: '/admin/dashboard' });
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Managers' })).not.toHaveAttribute('aria-current');
   });
@@ -178,7 +179,7 @@ describe('AppShell', () => {
   });
 
   it('renders the outlet content', () => {
-    renderShell({ path: '/dashboard' });
+    renderShell({ path: '/admin/dashboard' });
     expect(screen.getByText('sa dashboard')).toBeInTheDocument();
   });
 

@@ -1,6 +1,6 @@
 # DASHBOARD — Web Admin
 
-Super-admin dashboard (`/dashboard`) and the manager dashboard (`/manager/dashboard`).
+Super-admin dashboard (`/admin/dashboard`) and the manager dashboard (`/manager/dashboard`).
 
 **Status:** `SHIPPED`
 

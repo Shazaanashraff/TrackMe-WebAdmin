@@ -21,7 +21,7 @@ unbuilt and are labeled "Coming soon" rather than implied to work.
 
 | File | Responsibility |
 |---|---|
-| `src/pages/SettingsPage.jsx` | Super-admin settings route (`/settings`). |
+| `src/pages/SettingsPage.jsx` | Super-admin settings route (`/admin/settings`). |
 | `src/pages/ManagerSettingsPage.jsx` | Manager settings route (`/manager/settings`). |
 | `src/components/shared/account-settings-panel.jsx` | The actual self-service UI (`AccountSettingsPanel`), shared by both pages above — name edit + save, read-only email, "Change password" entry point. |
 | `src/hooks/use-profile.js` | `useUpdateOwnProfile()` — the one mutation this module adds. |

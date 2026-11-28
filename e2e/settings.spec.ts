@@ -39,7 +39,7 @@ test.describe('Super-admin settings', () => {
     await loginAsSuperAdmin(page);
     await mockAuthBackend(page);
 
-    await page.goto('/settings');
+    await page.goto('/admin/settings');
 
     const nameField = page.getByLabel(/^name$/i);
     await expect(nameField).toHaveValue('E2E Admin');

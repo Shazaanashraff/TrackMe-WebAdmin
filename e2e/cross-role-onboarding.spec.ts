@@ -37,11 +37,11 @@ test.describe('Cross-role onboarding', () => {
     await page.getByLabel(/manager email/i).fill(SUPER_ADMIN.email);
     await page.getByLabel(/^password/i).fill(SUPER_ADMIN.password);
     await page.getByRole('button', { name: /sign in/i }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
 
     // --- Super-admin: create the manager ---
     await page.getByRole('link', { name: /managers/i }).click();
-    await expect(page).toHaveURL(/\/managers$/);
+    await expect(page).toHaveURL(/\/admin\/managers$/);
 
     await page.getByRole('button', { name: /add manager/i }).click();
     const createDialog = page.getByRole('dialog');
