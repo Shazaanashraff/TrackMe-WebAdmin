@@ -85,6 +85,76 @@ test.describe('Login', () => {
   });
 });
 
+test.describe('Remember me and token rotation (issue #143)', () => {
+  const manager = { _id: 'mgr-1', name: 'E2E Manager', email: 'manager@pingo.lk', role: 'admin' };
+
+  test('Remember me reaches the backend, and signing out revokes the session', async ({ page }) => {
+    await mockAuthBackend(page, {
+      loginResponse: { body: { success: true, token: 'e2e-mgr-token', user: manager } },
+    });
+    await mockManagerBackend(page);
+
+    await page.goto('/login');
+    await page.getByLabel(/manager email/i).fill(manager.email);
+    await page.getByLabel(/^password/i).fill('secret123');
+    const login = page.waitForRequest(
+      (request) => request.url().endsWith('/api/auth/login') && request.method() === 'POST'
+    );
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    expect((await login).postDataJSON()).toMatchObject({ rememberMe: true });
+    await expect(page).toHaveURL(/\/manager\/dashboard$/);
+
+    const logout = page.waitForRequest(
+      (request) => request.url().endsWith('/api/auth/logout') && request.method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Sign out' }).click();
+
+    expect((await logout).headers().authorization).toBe('Bearer e2e-mgr-token');
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('two tabs restoring one session never reuse a refresh token', async ({ context, page }) => {
+    // A backend with single-use refresh tokens, slow enough for the tabs to overlap.
+    let generation = 1;
+    const sent: string[] = [];
+    await context.route('**/api/auth/refresh-token', async (route) => {
+      const { refreshToken } = route.request().postDataJSON() as { refreshToken: string };
+      sent.push(refreshToken);
+      const valid = refreshToken === `refresh-${generation}`;
+      if (valid) generation += 1;
+      const next = generation;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.fulfill({
+        status: valid ? 200 : 401,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          valid
+            ? { success: true, accessToken: `access-${next}`, refreshToken: `refresh-${next}`, user: manager }
+            : { success: false, message: 'Invalid refresh token' }
+        ),
+      });
+    });
+
+    await page.goto('/login');
+    await page.evaluate((user) => {
+      window.localStorage.setItem(
+        'admin-auth',
+        JSON.stringify({ token: 'access-1', refreshToken: 'refresh-1', user, rememberMe: true })
+      );
+    }, manager);
+
+    const second = await context.newPage();
+    for (const tab of [page, second]) await mockManagerBackend(tab);
+    await Promise.all([page.goto('/manager/dashboard'), second.goto('/manager/dashboard')]);
+
+    for (const tab of [page, second]) {
+      await expect(tab.getByRole('heading', { name: 'E2E Manager' })).toBeVisible();
+    }
+    expect(new Set(sent).size).toBe(sent.length);
+  });
+});
+
 test.describe('Session expiry', () => {
   test('a 401 from the backend on a protected page clears the session and redirects to /login', async ({
     page,
