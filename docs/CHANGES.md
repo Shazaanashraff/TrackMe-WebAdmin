@@ -18,6 +18,16 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-11-28 — Enrollments: no scrollbars on the tab row
+- **Branch:** issue/144-tab-row-scrollbars
+- **Modules touched:** [ENROLLMENT_REQUESTS](modules/ENROLLMENT_REQUESTS.md)
+- **What changed:** the Pending / Enrolled / Declined row no longer scrolls. It drops `overflow-x-auto`, sizes to its tabs (`h-auto`) and wraps if they do not fit.
+- **Why:** GitHub issue #144.
+- **Contract impact:** none.
+- **Tests:** new `e2e/enrollment-tabs.spec.ts`; one case added to `ManagerRequestsPage.test.jsx`.
+- **Docs updated:** ENROLLMENT_REQUESTS.md, TESTING_GUIDE row.
+- **Follow-ups / known issues:** none.
+
 ## 2026-11-28 — Open issues: tracking selection, favicon, login placeholder, maps key warning
 - **Branch:** issue/136-141-open-fixes
 - **Modules touched:** [TRACKING](modules/TRACKING.md), [AUTH](modules/AUTH.md)
