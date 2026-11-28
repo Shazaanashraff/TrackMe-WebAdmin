@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MapContainer, Marker, Polyline, TileLayer } from 'react-leaflet';
+import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { Trash2 } from 'lucide-react';
 import { decodePolyline } from '../lib/polyline';
@@ -24,6 +24,23 @@ const markerIcon = new L.Icon({
 
 const DEFAULT_CENTER = [7.8731, 80.7718];
 const EXTRA_RIDE_CHOICES = [1, 2, 3];
+
+// MapContainer only reads `center` / `bounds` when it mounts, and this dialog mounts it while the
+// route is still loading and the dialog is still animating in - so without this the map keeps its
+// island-wide default view and the finished line is never in frame. Fit once the points are known,
+// after the dialog has its final size.
+function FitBounds({ points }) {
+  const map = useMap();
+  useEffect(() => {
+    if (points.length < 2) return undefined;
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+      map.fitBounds(points, { padding: [24, 24] });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [map, points]);
+  return null;
+}
 
 // Review a custom route that has been built from the driver's recording rides, then
 // confirm it (name, endpoints, fare, stops) or ask the driver for more rides.
@@ -59,7 +76,12 @@ export function CustomRoutePreviewModal({
     [route?.runs],
   );
 
-  const allPoints = pathPoints.length ? pathPoints : stops.map((s) => [s.lat, s.lng]);
+  // The line when there is one, otherwise just the stops. Memoised so FitBounds only re-fits when
+  // the route (or the stops the manager deletes) really changes.
+  const allPoints = useMemo(
+    () => (pathPoints.length ? pathPoints : stops.map((s) => [s.lat, s.lng])),
+    [pathPoints, stops],
+  );
   const bounds = allPoints.length > 1 ? allPoints : null;
   const center = allPoints[0] || DEFAULT_CENTER;
 
@@ -136,6 +158,7 @@ export function CustomRoutePreviewModal({
                 attribution="&copy; OpenStreetMap contributors"
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
+              <FitBounds points={allPoints} />
               {showRides
                 ? ridePaths.map((ride) => (
                   ride.points.length > 1

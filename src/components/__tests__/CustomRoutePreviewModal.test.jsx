@@ -1,5 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, within, fireEvent, act } from '@testing-library/react';
+
+// A stand-in Leaflet map, so a test can see whether the modal re-fits the view.
+const fakeMap = vi.hoisted(() => ({ invalidateSize: vi.fn(), fitBounds: vi.fn() }));
 
 // Each Polyline renders a marker element carrying its weight and colour, so a test
 // can see what is on the map right now (not what was drawn on earlier renders).
@@ -8,6 +11,7 @@ vi.mock('react-leaflet', () => ({
   TileLayer: () => null,
   Polyline: (props) => <div data-testid="polyline" data-weight={props.weight} data-color={props.color} />,
   Marker: () => <div data-testid="marker" />,
+  useMap: () => fakeMap,
 }));
 
 vi.mock('leaflet', () => ({
@@ -216,5 +220,46 @@ describe('CustomRoutePreviewModal', () => {
   it('renders nothing when closed', () => {
     setup({ open: false });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // MapContainer reads center/bounds only when it mounts, and the dialog mounts it before the route
+  // has loaded - the map used to stay on the island-wide default and the line was never in frame.
+  describe('framing the map', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      fakeMap.invalidateSize.mockClear();
+      fakeMap.fitBounds.mockClear();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('fits the map to the route line once the dialog has its size', () => {
+      setup();
+      expect(fakeMap.fitBounds).not.toHaveBeenCalled();
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(fakeMap.invalidateSize).toHaveBeenCalled();
+      const [points] = fakeMap.fitBounds.mock.calls.at(-1);
+      expect(points.length).toBeGreaterThan(1);
+      // the standard example line: (38.5, -120.2) -> (40.7, -120.95)
+      expect(points[0][0]).toBeCloseTo(38.5, 1);
+    });
+
+    it('fits again when the route arrives after the dialog opened', () => {
+      const { rerender } = render(
+        <CustomRoutePreviewModal open route={null} loading onClose={vi.fn()} onConfirm={vi.fn()} onRecordMore={vi.fn()} />,
+      );
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(fakeMap.fitBounds).not.toHaveBeenCalled();
+
+      rerender(<CustomRoutePreviewModal open route={ROUTE} loading={false} onClose={vi.fn()} onConfirm={vi.fn()} onRecordMore={vi.fn()} />);
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to the stops when there is no line yet', () => {
+      setup({ route: { ...ROUTE, pathPolyline: '' } });
+      act(() => { vi.advanceTimersByTime(300); });
+      const [points] = fakeMap.fitBounds.mock.calls.at(-1);
+      expect(points).toEqual([[6.9271, 79.8612], [6.93, 79.87]]);
+    });
   });
 });

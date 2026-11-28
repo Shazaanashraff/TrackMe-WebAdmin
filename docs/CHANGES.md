@@ -817,6 +817,17 @@ Feeds [`CHANGELOG.md`](../CHANGELOG.md) at release time — see [`guides/RELEASI
 
 ---
 
+## 2026-11-28 — Review-route map frames the road line
+- **Branch:** (current)
+- **Modules touched:** [custom-routes](modules/CUSTOM_ROUTES.md)
+- **What changed:** `CustomRoutePreviewModal` fits the map to the route line (or the stops when there is no line yet) once the dialog has its size and whenever the route arrives. `MapContainer` reads `center`/`bounds` only at mount, and the dialog mounts it before the route has loaded, so the manager saw the island-wide default view with no line in frame.
+- **Why:** found while confirming a simulated 3-ride custom route end to end.
+- **Contract impact:** none
+- **Tests:** `src/components/__tests__/CustomRoutePreviewModal.test.jsx` — fits to the line, re-fits when the route arrives late, falls back to the stops.
+- **Docs updated:** TESTING_GUIDE row.
+- **Follow-ups / known issues:** there is no super-admin screen for the "create route" step (`POST /api/super-admin/custom-routes/:routeId/create`) yet — it can only be called by API. The vehicle dialog and manager page still say "5 rides" regardless of `requiredRuns`.
+
+
 ## 2026-11-04 - Custom routes v2: Custom routes page, review and confirm
 - **Branch:** main
 - **Modules touched:** [CUSTOM_ROUTES](modules/CUSTOM_ROUTES.md) (new), vehicles page
