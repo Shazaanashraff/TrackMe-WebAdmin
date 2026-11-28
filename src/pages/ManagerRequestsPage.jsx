@@ -467,7 +467,9 @@ export function ManagerRequestsPage() {
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Tabs value={status} onValueChange={setStatus} className="min-w-0 max-w-full">
-          <TabsList className="max-w-full overflow-x-auto">
+          {/* Wraps rather than scrolls on very narrow screens. h-auto lets the
+              list fit its tabs, which are taller than the default h-9. */}
+          <TabsList className="h-auto max-w-full flex-wrap justify-start">
             {TABS.map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
             ))}
