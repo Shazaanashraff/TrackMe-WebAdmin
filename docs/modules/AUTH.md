@@ -22,7 +22,7 @@ identity system, reached from `LoginPage` or a driver-code-style activation link
 
 | File | Responsibility |
 |---|---|
-| `src/App.jsx` | `LoginShell` (login submission, role validation, post-login navigation), top-level `App` (session hydration + silent refresh on load, logout), `ProtectedShell` (role-branched route trees + the auth gate). |
+| `src/App.jsx` | `LoginShell` (login submission, role validation, post-login navigation), top-level `App` (session hydration + silent refresh on load, logout with server revocation, profile patches to the stored user), `ProtectedShell` (role-branched route trees + the auth gate). |
 | `src/pages/LoginPage.jsx` | The login form; renders whatever `error` string `LoginShell` passes it verbatim, no message processing of its own. |
 | `src/pages/ForgotPasswordRequestPage.jsx` / `ForgotPasswordVerifyPage.jsx` / `ForgotPasswordResetPage.jsx` | The 3-step OTP reset flow; persist `email`/`resetToken` to `sessionStorage` (`lib/forgotPasswordSession.js`) so a refresh mid-flow doesn't restart it. |
 | `src/pages/ActivateAccountPage.jsx` | First-login password activation for an account created by an admin. |
@@ -33,15 +33,31 @@ identity system, reached from `LoginPage` or a driver-code-style activation link
 ## 3. Data flow
 
 ```
-LoginShell.handleLogin ──> adminApi.login() ──> POST /api/auth/login
+LoginShell.handleLogin ──> adminApi.login(email, password, rememberMe) ──> POST /api/auth/login
   success → writeStoredAuth() → navigate to role's dashboard
   failure → setError(err.message) → LoginPage renders it verbatim
 
-App mount ──> readStoredAuth() ──> if refreshToken present ──> adminApi.refreshToken()
-  success → writeStoredAuth() with the new tokens
+App mount ──> readStoredAuth() ──> if refreshToken present ──> adminApi.refreshSession()
+  success → the rotated tokens are already stored; null means signed out meanwhile
   rejected (err.status 401/403) → clearStoredAuth() → back to /login
-  network/no-status failure → keep the stored session, don't log out on a blip
+  network/other failure → keep the stored session, don't log out on a blip
+
+Sign out ──> clearStoredAuth() at once ──> adminApi.logout(oldTokens), not awaited
 ```
+
+### Refresh-token rotation
+
+The backend replaces the refresh token on every refresh and refuses the old one, so exactly one
+caller may spend it:
+
+- **Within a tab**, `getSharedRefresh()` gives concurrent callers one refresh call.
+- **Across tabs**, the refresh runs under the Web Locks lock `admin-auth-refresh`. A tab that
+  waited re-reads storage and skips the call if the token already changed.
+- **If storage changes while a refresh is in flight** (sign-out, new sign-in, another tab), the
+  stored session wins: it is neither overwritten nor cleared.
+- **Only a 401 or 403 from the refresh ends a session.** Offline, 5xx and rate limits keep it.
+- **Never write tokens from React state.** `App`'s `auth` state holds the tokens from page load;
+  profile patches merge into `readStoredAuth()` instead.
 
 Every request goes through `src/api.js`'s single `request()` helper — see
 [`api.js's request() error surfacing (issue #42)`](../TESTING_GUIDE.md) row for the shape it
@@ -51,9 +67,9 @@ throws on failure.
 
 | Kind | Name | Notes |
 |---|---|---|
-| REST | `POST /api/auth/login` | `{ email, password }` → `{ token/accessToken, refreshToken, user }`. `user.role` must be `super-admin` or `admin` (manager) — any other role is rejected client-side even on a 200. |
+| REST | `POST /api/auth/login` | `{ email, password, rememberMe }` (`rememberMe` picks the longer backend session, see §5) → `{ token/accessToken, refreshToken, user }`. `user.role` must be `super-admin` or `admin` (manager) — any other role is rejected client-side even on a 200. |
 | REST | `POST /api/auth/refresh-token` | Silent refresh on app load and on a 401 mid-session (single-flight — concurrent 401s share one refresh call). |
-| REST | `POST /api/auth/logout` | Best-effort server-side session invalidation; the client clears its own storage regardless. |
+| REST | `POST /api/auth/logout` | Best-effort server-side session invalidation with the bearer token (refreshing an expired one first, without storing it); the client clears its own storage regardless. |
 | REST | `POST /api/auth/forgot-password/request-otp` / `verify-otp` / `reset` | The 3-step reset flow. |
 | Storage | `admin-auth` (`localStorage` or `sessionStorage`, never both) | Whichever the last `writeStoredAuth(auth, rememberMe)` call chose; `readStoredAuth` checks `localStorage` first, falls back to `sessionStorage`. |
 
@@ -63,6 +79,11 @@ Backend side: [`AUTH.md`](../../../backend/docs/modules/AUTH.md) — four-collec
 
 ## 5. Not visible in the frontend
 
+- **The backend decides how long a session lasts** (issue #143). By default, "Remember me" gives a
+  refresh token that lasts 30 days from the latest refresh and never past 90 days from the password
+  sign-in; without it, 7 days from the latest refresh. Logout, a password change or reset, and
+  deactivation end the stored session. A backend deployed without the #143 change ignores
+  `rememberMe`.
 - **Wrong credentials and a deactivated account already render distinct, actionable messages** —
   this is a backend fact, not a frontend one. `authController.js`'s `login` returns 401
   `"Invalid email or password"` (or `"Invalid driver ID or password"`) for a bad credential check,
@@ -100,6 +121,14 @@ Backend side: [`AUTH.md`](../../../backend/docs/modules/AUTH.md) — four-collec
 
 ## 6. Known gotchas
 
+- **Where the refresh token lives, and the trade-off.** It is stored in `localStorage` (Remember
+  me) or `sessionStorage`, so any script running on this origin can read it: an XSS bug would leak a
+  long-lived credential. An `httpOnly` cookie would prevent that, but needs backend work (setting
+  the cookie, CSRF protection, credentialed CORS), and the portal and API are on different sites
+  (`vercel.app` and `onrender.com`), where browsers may block the cookie as third-party. Revisit if
+  both move under one domain. Until then rotation limits how long a copied token stays useful.
+- **One session per account.** The backend stores a single refresh-token hash per profile, so
+  signing in on a second browser or device makes the first one's next refresh fail and signs it out.
 - **Two storages, chosen once at login, never split.** `writeStoredAuth` always clears both
   `localStorage` and `sessionStorage` before writing to just one, based on `rememberMe` — there is
   no code path that reads from one and writes to the other mid-session.

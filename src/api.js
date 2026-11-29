@@ -33,38 +33,61 @@ const safeParseJson = async (response) => {
   }
 };
 
-const refreshStoredAuth = async () => {
-  const storedAuth = readStoredAuth();
-  if (!storedAuth?.refreshToken) return null;
-
-  const response = await fetch(`${getApiBaseUrl()}/api/auth/refresh-token`, {
+const postAuth = (path, { body, token } = {}) =>
+  fetch(`${getApiBaseUrl()}${path}`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
-    body: JSON.stringify({ refreshToken: storedAuth.refreshToken })
+    ...(body ? { body: JSON.stringify(body) } : {})
   });
 
-  const data = await safeParseJson(response);
+// Remember-me sessions live in localStorage, which every tab shares, so only one
+// tab at a time may spend the refresh token. Browsers without the Web Locks API
+// still recover through the "did the stored token change?" checks below.
+const withRefreshLock = (task) => {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request('admin-auth-refresh', task) : task();
+};
 
-  if (!response.ok) {
-    throw new Error(data.message || 'Session refresh failed');
-  }
+const refreshStoredAuth = async () => {
+  const wanted = readStoredAuth()?.refreshToken;
+  if (!wanted) return null;
 
-  return writeStoredAuth({
-    ...storedAuth,
-    ...data,
-    token: data?.token || data?.accessToken || null,
-    accessToken: data?.accessToken || data?.token || null,
-    refreshToken: data?.refreshToken || storedAuth.refreshToken
-  }, storedAuth.rememberMe);
+  return withRefreshLock(async () => {
+    const sent = readStoredAuth();
+    // Signed out, or another tab refreshed, while we waited for our turn.
+    if (sent?.refreshToken !== wanted) return sent;
+
+    const response = await postAuth('/api/auth/refresh-token', { body: { refreshToken: wanted } });
+    const data = await safeParseJson(response);
+
+    // The backend rotates the token on every refresh. If storage changed while
+    // the request was in flight (sign-out, new sign-in, another tab), what is
+    // stored now wins: don't overwrite it, and don't report a failure for it.
+    const current = readStoredAuth();
+    if (current?.refreshToken !== wanted) return current;
+
+    if (!response.ok) {
+      const error = new Error(data.message || 'Session refresh failed');
+      error.status = response.status;
+      throw error;
+    }
+
+    return writeStoredAuth({
+      ...current,
+      ...data,
+      token: data?.token || data?.accessToken || null,
+      accessToken: data?.accessToken || data?.token || null,
+      refreshToken: data?.refreshToken || wanted
+    }, current.rememberMe);
+  });
 };
 
 // Several queries can fire on mount and all hit a 401 around the same time on
-// token expiry. Without this, each would independently POST its own
-// refresh-token request — wasteful, and a real risk of a spurious logout if the
-// backend ever rotates refresh tokens (single-use), since only the first of the
-// concurrent calls would still hold a valid one.
+// token expiry. The backend's refresh tokens are single-use, so they must all
+// share one refresh call: a second one would be refused.
 let refreshPromise = null;
 
 const getSharedRefresh = () => {
@@ -125,11 +148,16 @@ const request = async (path, options = {}) => {
       cachedAuth?.refreshToken &&
       !REFRESH_EXEMPT_PATHS.includes(path);
 
+    // A refresh that got no verdict (offline, server error, rate limit) says
+    // nothing about the session, so it must not end it.
+    let refreshUndecided = false;
+
     if (shouldRetryAfterRefresh) {
       try {
         await getSharedRefresh();
         return request(path, { ...options, retryAfterRefresh: false });
-      } catch {
+      } catch (refreshError) {
+        refreshUndecided = ![401, 403].includes(refreshError.status);
         // Fall through to the unified isAuthFailure handling below instead of
         // calling handleUnauthorized here too — this is still the same 401,
         // and calling it twice queued two competing '/login' redirects for
@@ -137,7 +165,7 @@ const request = async (path, options = {}) => {
       }
     }
 
-    if (isAuthFailure) {
+    if (isAuthFailure && !refreshUndecided) {
       handleUnauthorized(data.message);
     }
 
@@ -158,21 +186,38 @@ const request = async (path, options = {}) => {
 };
 
 export const adminApi = {
-  login: (email, password) =>
+  login: (email, password, rememberMe = false) =>
     request('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, password, rememberMe: Boolean(rememberMe) })
     }).then((response) => ({
       ...response,
       token: response?.token || response?.accessToken || null
     })),
 
-  refreshToken: (refreshToken) =>
-    request('/api/auth/refresh-token', {
-      method: 'POST',
-      body: JSON.stringify({ refreshToken }),
-      retryAfterRefresh: false
-    }),
+  // Rotates the stored tokens and resolves with the stored session, or null if
+  // there is none left. Rejects with `status` when the server refused.
+  refreshSession: () => getSharedRefresh(),
+
+  // Revokes the session on the server. The caller clears storage straight away,
+  // so the tokens are passed in. Best effort: signing out never waits on this,
+  // fails with it, or redirects because of it.
+  logout: async ({ token, refreshToken } = {}) => {
+    try {
+      let accessToken = token;
+
+      if (refreshToken && (!accessToken || isJwtExpired(accessToken))) {
+        const refreshed = await postAuth('/api/auth/refresh-token', { body: { refreshToken } });
+        if (!refreshed.ok) return;
+        const data = await safeParseJson(refreshed);
+        accessToken = data.accessToken || data.token;
+      }
+
+      if (accessToken) await postAuth('/api/auth/logout', { token: accessToken });
+    } catch {
+      // Offline: the local session is already gone.
+    }
+  },
 
   requestPasswordResetOtp: (email) =>
     request('/api/auth/forgot-password/request-otp', {

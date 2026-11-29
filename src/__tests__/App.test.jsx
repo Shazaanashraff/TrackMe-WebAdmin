@@ -17,7 +17,8 @@ import { writeStoredAuth, readStoredAuth } from '../lib/authSession';
 vi.mock('../api', () => ({
   adminApi: {
     login: vi.fn(),
-    refreshToken: vi.fn()
+    refreshSession: vi.fn(),
+    logout: vi.fn()
   }
 }));
 
@@ -31,7 +32,17 @@ vi.mock('../pages/ManagersPage', () => ({ ManagersPage: () => <div>managers-stub
 vi.mock('../pages/OperationsPage', () => ({ OperationsPage: () => <div>operations-stub</div> }));
 vi.mock('../pages/RoutesPage', () => ({ RoutesPage: () => <div>routes-stub</div> }));
 vi.mock('../pages/releases/AppReleasesPage', () => ({ AppReleasesPage: () => <div>releases-stub</div> }));
-vi.mock('../pages/SettingsPage', () => ({ SettingsPage: () => <div>settings-stub</div> }));
+vi.mock('../pages/SettingsPage', async () => {
+  const { useOutletContext } = await import('react-router-dom');
+  return {
+    SettingsPage: () => {
+      const { onUserUpdate } = useOutletContext();
+      return (
+        <button type="button" onClick={() => onUserUpdate({ name: 'New Name' })}>settings-stub</button>
+      );
+    }
+  };
+});
 vi.mock('../pages/ManagerDashboardPage', () => ({
   ManagerDashboardPage: () => <div>manager-dashboard-stub</div>
 }));
@@ -301,18 +312,29 @@ describe('App — ProtectedShell role scoping', () => {
 });
 
 describe('App — session hydration on load', () => {
-  it('silently refreshes a stored session that has a refreshToken, and persists the new token', async () => {
+  it('silently refreshes a stored session that has a refreshToken', async () => {
     writeStoredAuth(
       { token: 'stale-token', refreshToken: 'refresh-1', user: { role: 'super-admin' } },
       true
     );
-    adminApi.refreshToken.mockResolvedValueOnce({ token: 'fresh-token', accessToken: 'fresh-token' });
+    adminApi.refreshSession.mockResolvedValueOnce({ token: 'fresh-token', user: { role: 'super-admin' } });
 
     renderApp('/dashboard');
 
-    await waitFor(() => expect(adminApi.refreshToken).toHaveBeenCalledWith('refresh-1'));
-    await waitFor(() => expect(readStoredAuth().token).toBe('fresh-token'));
+    await waitFor(() => expect(adminApi.refreshSession).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('dashboard-stub')).toBeInTheDocument();
+  });
+
+  it('goes to sign-in when the session was signed out while it was being restored', async () => {
+    writeStoredAuth(
+      { token: 'stale-token', refreshToken: 'refresh-1', user: { role: 'super-admin' } },
+      true
+    );
+    adminApi.refreshSession.mockResolvedValueOnce(null);
+
+    renderApp('/dashboard');
+
+    expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
   });
 
   it('logs the user out when the refresh call is genuinely rejected (401/403)', async () => {
@@ -322,7 +344,7 @@ describe('App — session hydration on load', () => {
     );
     const rejection = new Error('Refresh token expired');
     rejection.status = 401;
-    adminApi.refreshToken.mockRejectedValueOnce(rejection);
+    adminApi.refreshSession.mockRejectedValueOnce(rejection);
 
     renderApp('/dashboard');
 
@@ -335,7 +357,7 @@ describe('App — session hydration on load', () => {
       { token: 'stale-token', refreshToken: 'refresh-1', user: { role: 'super-admin' } },
       true
     );
-    adminApi.refreshToken.mockRejectedValueOnce(new Error('Failed to fetch')); // no .status
+    adminApi.refreshSession.mockRejectedValueOnce(new Error('Failed to fetch')); // no .status
 
     renderApp('/dashboard');
 
@@ -349,7 +371,7 @@ describe('App — session hydration on load', () => {
       true
     );
     let resolveRefresh;
-    adminApi.refreshToken.mockReturnValueOnce(
+    adminApi.refreshSession.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveRefresh = resolve;
       })
@@ -359,7 +381,7 @@ describe('App — session hydration on load', () => {
 
     expect(screen.getByText(/restoring session/i)).toBeInTheDocument();
 
-    resolveRefresh({ token: 'fresh-token', accessToken: 'fresh-token' });
+    resolveRefresh({ token: 'fresh-token', user: { role: 'super-admin' } });
     expect(await screen.findByText('dashboard-stub')).toBeInTheDocument();
   });
 });
@@ -375,6 +397,17 @@ describe('App — logout', () => {
 
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
     expect(readStoredAuth()).toBeNull();
+  });
+
+  it('asks the server to revoke the session it is signing out of', async () => {
+    writeStoredAuth({ token: 'sa-token', user: { role: 'super-admin' } }, true);
+    const user = userEvent.setup();
+    renderApp('/dashboard');
+
+    await screen.findByText('dashboard-stub');
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(adminApi.logout).toHaveBeenCalledWith(expect.objectContaining({ token: 'sa-token' }));
   });
 
   it('wipes the persisted query cache on logout, so the next manager to sign in on this browser never sees stale rows', async () => {
@@ -396,6 +429,43 @@ describe('App — logout', () => {
 
     await screen.findByRole('button', { name: /sign in/i });
     expect(window.localStorage.getItem('trackme-admin-query-cache')).toBeNull();
+  });
+});
+
+describe('App — remember me and token rotation (issue #143)', () => {
+  it.each([
+    ['ticked', 0, true],
+    ['unticked', 1, false],
+  ])('tells the backend when Remember me is %s', async (_label, clicks, rememberMe) => {
+    adminApi.login.mockResolvedValueOnce({ token: 'sa-token', user: { role: 'super-admin' } });
+    const user = userEvent.setup();
+    renderApp('/login');
+
+    await user.type(await screen.findByLabelText(/^Manager Email/i), 'admin@pingo.lk');
+    await user.type(screen.getByLabelText(/^Password/), 'secret123');
+    if (clicks) await user.click(screen.getByRole('checkbox', { name: /remember me/i }));
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    await screen.findByText('dashboard-stub');
+    expect(adminApi.login).toHaveBeenCalledWith('admin@pingo.lk', 'secret123', rememberMe);
+  });
+
+  it('saving a profile change keeps tokens that were rotated after the app loaded', async () => {
+    writeStoredAuth({ token: 'access-1', user: { role: 'super-admin', name: 'Old' } }, true);
+    const user = userEvent.setup();
+    renderApp('/settings');
+    const save = await screen.findByRole('button', { name: 'settings-stub' });
+
+    // A background refresh replaces the stored pair while the page is open.
+    writeStoredAuth(
+      { token: 'access-2', refreshToken: 'refresh-2', user: { role: 'super-admin', name: 'Old' } },
+      true
+    );
+    await user.click(save);
+
+    expect(readStoredAuth()).toMatchObject({
+      token: 'access-2', refreshToken: 'refresh-2', user: { name: 'New Name' }
+    });
   });
 });
 
