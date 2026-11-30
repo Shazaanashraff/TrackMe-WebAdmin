@@ -233,6 +233,15 @@ describe('ManagerRequestsPage', () => {
     });
   });
 
+  // jsdom does no layout, so this only guards the classes. The measured check
+  // is e2e/enrollment-tabs.spec.ts (issue #144).
+  it('lets the tab row wrap and grow instead of scrolling', () => {
+    setup();
+    const tabList = screen.getByRole('tablist');
+    expect(tabList).toHaveClass('flex-wrap', 'h-auto');
+    expect(tabList.className).not.toMatch(/overflow-/);
+  });
+
   describe('the enrolled roster', () => {
     it('defaults to the pending queue', () => {
       setup();

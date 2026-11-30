@@ -120,6 +120,7 @@ Verified against the backend 2026-08-12.
 |---|---|---|
 | Unit | `src/pages/__tests__/ManagerRequestsPage.test.jsx` | table renders requests, Approve/Decline → `ConfirmDialog` → mutation call, managed-profile tag + Account column fallback (email/phone), `passengerLabel()` in the dialog title, empty/loading/error states |
 | Unit | `src/layout/__tests__/AppShell.test.jsx` | nav badge reads the pending count |
+| E2E | `e2e/enrollment-tabs.spec.ts` | the tab row has no overflow at 1280px, 375px and 240px (where it wraps), and every tab stays visible and selectable |
 
 See [`../guides/ADDING_A_TEST.md`](../guides/ADDING_A_TEST.md) and the traceability row in
 [`../TESTING_GUIDE.md`](../TESTING_GUIDE.md).
@@ -165,7 +166,11 @@ and driver id, then the organization answers as a label/value list, then the sam
 Approve/Decline pair (or Remove on the enrolled tab). **Nothing is dropped**: the
 organization answers a rider gave at enrollment appear nowhere else in the portal. No status
 badge is needed here because the active tab already carries the status. The `TabsList`
-scrolls horizontally so a fourth tab would not be clipped.
+wraps onto a second line when the tabs do not fit, so a fourth tab would not be clipped.
+It must not be given `overflow-x-auto`: that also turns `overflow-y` into `auto`, and with
+the shared component's fixed `h-9` (shorter than the tabs) it showed both scrollbars
+(issue #144). The page passes `h-auto` for that reason.
+
 ## Filtering the roster (2026-09-23)
 
 The page carries **one** picker, listing `driver name · number plate`, writing the existing
