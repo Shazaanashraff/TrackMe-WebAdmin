@@ -110,6 +110,14 @@ Backend side: [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md).
   system-wide aggregates or other managers' data.
 - The old `serviceType` / `bookingEnabled` fleet controls this page used to own now belong to bus
   management. Look in [`BUSES.md`](BUSES.md), not here.
+- **The vehicle Edit dialog sets the organization, not a service type** (2026-12-11). It uses the
+  shared `OrganizationPicker` without "Create new", fed by `useOrganizations` from
+  `use-enrollment-schema` (every organization, fetched only while the dialog is open, filtered by
+  category on the page). The manager detail returns `vehicle.organization` as a bare id; the page
+  takes the category from `vehicle.serviceType`. Save sends `PUT /api/vehicle/:id` with
+  `{ organizationId }` only, and only when it changed, so an older vehicle with a service type but
+  no organization is never quietly made public. The backend works out the service type and the
+  driver's copy.
 - Aggregates come from the server; don't recompute them client-side from a partial list.
 
 ## 7. Tests covering this module
@@ -117,7 +125,7 @@ Backend side: [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md).
 | Layer | File | What it locks |
 |---|---|---|
 | Unit | `src/hooks/__tests__/` | query keys, `enabled` gating on `managerId` |
-| Unit | `src/pages/__tests__/` | overview render, empty/error states, URL param sync; partial-failure isolation — `usePendingVehicleRequests` failing alone leaves the overview table rendering normally, with exactly one scoped `ErrorState` (issue #26) |
+| Unit | `src/pages/__tests__/` | vehicle edit: organization picker, only the chosen category's organizations, prefill, None sends `organizationId: null`, no change sends nothing; overview render, empty/error states, URL param sync; partial-failure isolation — `usePendingVehicleRequests` failing alone leaves the overview table rendering normally, with exactly one scoped `ErrorState` (issue #26) |
 | E2E | Playwright | super-admin reaches Operations; a manager does not |
 
 ## 7a. Offline behaviour (Offline & Caching Audit §7)

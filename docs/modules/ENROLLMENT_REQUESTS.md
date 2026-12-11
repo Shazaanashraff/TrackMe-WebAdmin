@@ -201,7 +201,8 @@ fields a rider is asked is now configured only at `/enrollment-form` (super-admi
 (`superAdminController.js:118/152/342`). A manager adding a driver with "Create new" sets
 `driver.organization`, never their own, so a manager could own a fleet belonging to an
 organization while their own field stayed null — and the page told them "No organization is
-assigned to this manager" with nothing they could do about it.
+assigned to this manager" with nothing they could do about it. (Since 2026-12-11 the organization
+is picked on the vehicle, not the driver; the driver takes the vehicle's. See [`BUSES.md`](BUSES.md) §5a.)
 
 Nothing about rider enrollment changed: `normalizedEnrollmentConfig`
 (`utils/enrollmentSchema.js:95-98`) falls back to the per-type default catalogue when an

@@ -14,6 +14,8 @@ vi.mock('@/hooks/use-operations', () => ({
   useUpdateVehicle: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: vi.fn() }));
+// Every organization, for the vehicle edit picker.
+vi.mock('@/hooks/use-enrollment-schema', () => ({ useOrganizations: vi.fn() }));
 
 import {
   useOperationsOverview,
@@ -23,6 +25,12 @@ import {
   useReviewVehicleRequest,
   useUpdateVehicle,
 } from '@/hooks/use-operations';
+import { useOrganizations } from '@/hooks/use-enrollment-schema';
+
+const ORGANIZATIONS = [
+  { _id: 'org-1', name: 'Royal College', serviceType: 'SCHOOL' },
+  { _id: 'org-2', name: 'Harbour Office Park', serviceType: 'OFFICE' },
+];
 
 const MGR_A = { managerId: 'm1', managerName: 'Alice Smith', isActive: true, fleet: { totalVehicles: 3 }, bookings: { totalBookings: 20 } };
 const MGR_B = { managerId: 'm2', managerName: 'Bob Jones', isActive: false, fleet: { totalVehicles: 1 }, bookings: { totalBookings: 5 } };
@@ -116,6 +124,12 @@ function defaultHooks({
   });
   useReviewVehicleRequest.mockReturnValue(reviewMut || makeMutation());
   useUpdateVehicle.mockReturnValue(updateVehicleMut || makeMutation());
+  useOrganizations.mockReturnValue({ data: { data: ORGANIZATIONS }, isLoading: false });
+}
+
+async function chooseOption(user, triggerName, optionName) {
+  await user.click(screen.getByRole('combobox', { name: triggerName }));
+  await user.click(await screen.findByRole('option', { name: optionName }));
 }
 
 function setup(opts = {}, { initialEntries } = {}) {
@@ -508,16 +522,73 @@ describe('OperationsPage', () => {
     expect(screen.getByText('Edit Vehicle')).toBeInTheDocument();
   });
 
-  it('calls updateVehicle mutation when vehicle edit dialog is saved', async () => {
-    const updateVehicleMut = makeMutation();
-    const { user } = setup({ detail: DETAIL_A, updateVehicleMut });
+  // The vehicle owns the organization; its service type follows on the server.
+  async function openVehicleEdit(user) {
     await user.click(screen.getByText('Alice Smith'));
     await waitFor(() => { expect(screen.getByText('Vehicle Alpha')).toBeInTheDocument(); });
     await user.click(screen.getByRole('button', { name: /edit/i }));
     await screen.findByRole('dialog');
+  }
+
+  it('edits the organization, not a service type, and sends only the organization', async () => {
+    const updateVehicleMut = makeMutation();
+    const { user } = setup({ detail: DETAIL_A, updateVehicleMut });
+    await openVehicleEdit(user);
+
+    expect(screen.queryByRole('combobox', { name: /service type/i })).toBeNull();
+    // Only the chosen category's organizations are offered, and none can be added here.
+    await user.click(screen.getByRole('combobox', { name: /^organization category$/i }));
+    await user.click(await screen.findByRole('option', { name: /^office$/i }));
+    await user.click(screen.getByRole('combobox', { name: /^organization$/i }));
+    expect(await screen.findByRole('option', { name: 'Harbour Office Park' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Royal College' })).toBeNull();
+    expect(screen.queryByRole('option', { name: /create new/i })).toBeNull();
+    await user.click(screen.getByRole('option', { name: 'Harbour Office Park' }));
     await user.click(screen.getByRole('button', { name: /save changes/i }));
+
     expect(updateVehicleMut.mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ vehicleId: 'b1', payload: { serviceType: 'PUBLIC' } }),
+      expect.objectContaining({ vehicleId: 'b1', payload: { organizationId: 'org-2' } }),
     );
+  });
+
+  it('prefills the vehicle\'s organization and clears it when set to None', async () => {
+    const updateVehicleMut = makeMutation();
+    const detail = {
+      ...DETAIL_A,
+      vehicles: [{ ...DETAIL_A.vehicles[0], serviceType: 'SCHOOL', organization: 'org-1' }],
+    };
+    const { user } = setup({ detail, updateVehicleMut });
+    await openVehicleEdit(user);
+
+    expect(screen.getByRole('combobox', { name: /^organization$/i })).toHaveTextContent('Royal College');
+    await chooseOption(user, /^organization category$/i, /none/i);
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    expect(updateVehicleMut.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: { organizationId: null } }),
+    );
+  });
+
+  it('sends nothing when the organization was not changed', async () => {
+    const updateVehicleMut = makeMutation();
+    const { user } = setup({ detail: DETAIL_A, updateVehicleMut });
+    await openVehicleEdit(user);
+
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(updateVehicleMut.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('will not save a category with no organization chosen', async () => {
+    const updateVehicleMut = makeMutation();
+    const { user } = setup({ detail: DETAIL_A, updateVehicleMut });
+    await openVehicleEdit(user);
+
+    await chooseOption(user, /^organization category$/i, /^school$/i);
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    expect(await screen.findByText(/choose an organization, or set the category to none/i)).toBeInTheDocument();
+    expect(updateVehicleMut.mutateAsync).not.toHaveBeenCalled();
   });
 });

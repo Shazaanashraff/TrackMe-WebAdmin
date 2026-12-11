@@ -26,7 +26,9 @@ goes through `ManagerVehicleRequest` and needs super-admin approval (see
 |---|---|
 | `src/pages/ManagerVehiclesPage.jsx` | The page: fleet table, single-step create dialog (vehicle only, no driver fields), edit dialog, delete-request `ConfirmDialog`. |
 | `src/hooks/use-vehicles.js` | `useManagerVehicles`, `useManagerAssignableRoutes`, `useManagerRequests`, `useCreateManagerVehicle`, `useUpdateManagerVehicle`, `useRequestDeleteVehicle`, `useResetVehicleAccountPassword`. |
-| `src/lib/serviceTypes.js` | Shared `SERVICE_TYPES` constant (also used by RoutesPage/OperationsPage — issue #19). |
+| `src/lib/serviceTypes.js` | Shared `SERVICE_TYPES` constant (also used by RoutesPage — issue #19). |
+| `src/components/shared/organization-picker.jsx` | Category (None, School, University, Office), then an organization, with "Create new…" inline when the page passes `onCreate`. Shows the service type the choice gives. Used here and on Operations. |
+| `src/lib/organization-choice.js` | `ORG_CATEGORIES`, `categoryLabel`, `serviceTypeForCategory`, `organizationError` for the picker and its forms. |
 
 ## 3. Data flow
 
@@ -87,6 +89,22 @@ Backend side: [`BUSES.md`](../../../backend/docs/modules/BUSES.md) (vehicle CRUD
   `GET /api/manager/vehicles` first (`backend/docs/CHANGES.md`, 2026-08-28) — the table has no
   other source for the name.
 
+## 5a. The vehicle owns the organization (2026-12-11)
+
+- **The vehicle is the one place the organization is set.** Its service type follows from it on the
+  server (the organization's category, Public with none) and its driver takes a copy
+  (backend `src/utils/vehicleOrganization.js`, see backend [`BUSES.md`](../../../backend/docs/modules/BUSES.md)).
+- **Add Vehicle asks for no Vehicle ID and no Service Type.** The ID is generated from the number
+  plate (`VEH-<plate>-<4 chars>`); the dialog says so. The create body is the plate, name, type,
+  route choice, and `organizationId` + `organizationCategory` only when one is picked.
+- **Edit Vehicle has the picker instead of Service Type.** Save sends `organizationId` (null for
+  None). The backend refuses an organization change that would leave the vehicle on a route for a
+  different service: "Change the route first."
+- **Both route lists show only routes of the vehicle's service** (`routesForService`), so a school
+  vehicle is never offered a public route the backend would refuse.
+- **Drivers are not created here, and the Drivers page creates no vehicles.** Its vehicle field is a
+  list of this fleet ([`ACCOUNTS.md`](ACCOUNTS.md)).
+
 ## 6. Known gotchas
 
 - **Manager-scoped, not global.** `getManagerVehicles`/`getManagerRequests` are always scoped
@@ -124,7 +142,8 @@ Backend side: [`BUSES.md`](../../../backend/docs/modules/BUSES.md) (vehicle CRUD
 
 | Layer | File | What it locks |
 |---|---|---|
-| Unit | `src/pages/__tests__/ManagerVehiclesPage.test.jsx` | create dialog (route modes, plate/ID validation), edit dialog (validated route dropdown), delete-request flow incl. failure-preserves-reason (issue #48) and the pending-deletion badge (issue #66), route/vehicle table columns (issue #67). |
+| Unit | `src/components/shared/__tests__/organization-picker.test.jsx` | the picker: None by default, a category change clears the organization, no Create new without `onCreate`, name required, add failure shown, Cancel. |
+| Unit | `src/pages/__tests__/ManagerVehiclesPage.test.jsx` | create dialog (route modes, plate validation, no Vehicle ID or Service Type, organization payload, routes filtered by service, adding an organization inline), edit dialog (organization prefill, None clears it) (validated route dropdown), delete-request flow incl. failure-preserves-reason (issue #48) and the pending-deletion badge (issue #66), route/vehicle table columns (issue #67). |
 | e2e (Playwright) | `e2e/cross-role-onboarding.spec.ts` | a freshly-created manager's first vehicle, created via `routeMode: CUSTOM`, comes back outright (`data.vehicle`) rather than as a pending super-admin request — the create-first-vehicle-directly branch of `POST /api/manager/vehicle-accounts` (issue #28). |
 
 ## 8. Change protocol

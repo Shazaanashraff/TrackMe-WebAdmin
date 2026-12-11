@@ -17,6 +17,9 @@ import { Label } from '@/components/ui/label';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import { OrganizationPicker } from '@/components/shared/organization-picker';
+import { organizationError } from '@/lib/organization-choice';
+import { useOrganizations } from '@/hooks/use-enrollment-schema';
 import {
   useOperationsOverview,
   useOperationManagerDetail,
@@ -25,7 +28,6 @@ import {
   useReviewVehicleRequest,
   useUpdateVehicle,
 } from '@/hooks/use-operations';
-import { SERVICE_TYPES } from '@/lib/serviceTypes';
 import { auditActionLabel, requestTypeLabel, sentenceCase } from '@/lib/labels';
 
 // The backend's getAuditLogs clamps `limit` to 200 server-side
@@ -36,13 +38,20 @@ const AUDIT_INITIAL_LIMIT = 60;
 const AUDIT_LIMIT_STEP = 60;
 const AUDIT_LIMIT_MAX = 200;
 
+// The manager detail returns the organization as an id; accept a populated one too.
+function vehicleOrganizationId(vehicle) {
+  const organization = vehicle?.organization;
+  return (organization && typeof organization === 'object' ? organization._id : organization) || '';
+}
+
 export function OperationsPage() {
   const isOnline = useOnlineStatus();
   const [searchParams] = useSearchParams();
   const [selectedManagerId, setSelectedManagerId] = useState(searchParams.get('managerId') || '');
   const [reviewTarget, setReviewTarget] = useState(null); // { id, decision }
   const [editVehicle, setEditVehicle] = useState(null);
-  const [editServiceType, setEditServiceType] = useState('PUBLIC');
+  // The vehicle's organization; its service type follows from it on the server.
+  const [editOrg, setEditOrg] = useState({ organizationCategory: '', organizationId: '' });
   const [requestStatus, setRequestStatus] = useState('PENDING');
   const [auditManagerId, setAuditManagerId] = useState('');
   const [auditLimit, setAuditLimit] = useState(AUDIT_INITIAL_LIMIT);
@@ -63,6 +72,9 @@ export function OperationsPage() {
   const auditQ = useAuditLogs({ limit: auditLimit, managerId: auditManagerId });
   const reviewM = useReviewVehicleRequest();
   const updateVehicleM = useUpdateVehicle();
+  // Every organization, filtered per category in the picker. Only needed while
+  // a vehicle is being edited.
+  const organizationsQ = useOrganizations(Boolean(editVehicle));
 
   const overview = overviewQ.data?.data || [];
   const requests = requestsQ.data?.data || [];
@@ -94,11 +106,38 @@ export function OperationsPage() {
     }
   };
 
+  const openEditVehicle = (vehicle) => {
+    const organizationId = vehicleOrganizationId(vehicle);
+    setEditVehicle(vehicle);
+    setEditOrg({
+      organizationCategory: organizationId ? (vehicle.serviceType || '') : '',
+      organizationId,
+    });
+    setVehicleDialogError(null);
+  };
+
+  const editOrganizations = (organizationsQ.data?.data || [])
+    .filter((organization) => organization.serviceType === editOrg.organizationCategory);
+
   const handleSaveVehicle = async () => {
     if (!editVehicle) return;
     setVehicleDialogError(null);
+    const invalid = organizationError(editOrg);
+    if (invalid) {
+      setVehicleDialogError(new Error(invalid));
+      return;
+    }
+    // Saving without a change sends nothing, so an older vehicle whose service
+    // type has no organization behind it is never quietly made public.
+    if ((editOrg.organizationId || '') === vehicleOrganizationId(editVehicle)) {
+      setEditVehicle(null);
+      return;
+    }
     try {
-      await updateVehicleM.mutateAsync({ vehicleId: editVehicle.vehicleId || editVehicle._id, payload: { serviceType: editServiceType } });
+      await updateVehicleM.mutateAsync({
+        vehicleId: editVehicle.vehicleId || editVehicle._id,
+        payload: { organizationId: editOrg.organizationId || null },
+      });
       toast('Vehicle updated');
       setEditVehicle(null);
     } catch (err) {
@@ -127,7 +166,7 @@ export function OperationsPage() {
     {
       id: 'actions', header: '', accessorKey: '_id', enableSorting: false,
       cell: (i) => (
-        <Button size="sm" variant="ghost" disabled={!isOnline} title={isOnline ? undefined : 'Unavailable offline'} onClick={() => { setEditVehicle(i.row.original); setEditServiceType(i.row.original.serviceType || 'PUBLIC'); setVehicleDialogError(null); }}>
+        <Button size="sm" variant="ghost" disabled={!isOnline} title={isOnline ? undefined : 'Unavailable offline'} onClick={() => openEditVehicle(i.row.original)}>
           Edit
         </Button>
       ),
@@ -367,19 +406,14 @@ export function OperationsPage() {
             <Label>Vehicle</Label>
             <p className="text-sm text-foreground font-medium">{editVehicle?.vehicleName || 'Unnamed'}</p>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="service-type">Service Type</Label>
-            <Select value={editServiceType} onValueChange={setEditServiceType}>
-              <SelectTrigger id="service-type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SERVICE_TYPES.map((t) => (
-                  <SelectItem key={t} value={t}>{t.charAt(0) + t.slice(1).toLowerCase()}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <OrganizationPicker
+            idPrefix="ops-vehicle"
+            category={editOrg.organizationCategory}
+            organizationId={editOrg.organizationId}
+            organizations={editOrganizations}
+            loading={organizationsQ.isLoading}
+            onChange={setEditOrg}
+          />
         </div>
       </FormDialog>
     </div>

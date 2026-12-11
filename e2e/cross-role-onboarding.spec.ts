@@ -87,7 +87,6 @@ test.describe('Cross-role onboarding', () => {
 
     await page.getByRole('button', { name: /add vehicle/i }).click();
     const vehicleDialog = page.getByRole('dialog');
-    await vehicleDialog.getByLabel(/vehicle id/i).fill('VEH-100');
     await vehicleDialog.getByLabel(/number plate/i).fill('CAB-1234');
     // Custom route (driver records): skips the route picker entirely, same as
     // e2e/custom-routes.spec.ts's create flow.
@@ -97,7 +96,8 @@ test.describe('Cross-role onboarding', () => {
     await expect(vehicleDialog).not.toBeVisible({ timeout: 10_000 });
     expect(createRequests).toHaveLength(0); // this is a vehicle, not a bus-account request
     expect(vehicles).toHaveLength(1);
-    expect(vehicles[0]).toMatchObject({ vehicleId: 'VEH-100', numberPlate: 'CAB-1234' });
+    // The vehicle ID is generated from the plate, not typed.
+    expect(vehicles[0]).toMatchObject({ vehicleId: 'VEH-CAB1234-TEST', numberPlate: 'CAB-1234' });
     await expect(page.getByText('CAB-1234').first()).toBeVisible();
   });
 });

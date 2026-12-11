@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Plus, MoreHorizontal, Users, Lock, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/shared/page-header';
@@ -27,12 +27,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
-import { cleanPlateInput, tidyPlate, PLATE_PLACEHOLDER } from '@/lib/number-plate';
+import { categoryLabel } from '@/lib/organization-choice';
 import {
   cleanPhoneInput, isValidPhone, PHONE_FORMAT_MESSAGE, PHONE_PLACEHOLDER,
 } from '@/lib/phone-number';
 import {
-  useOrganizations,
   useManagerDrivers,
   useCreateDriver,
   useUpdateDriver,
@@ -44,19 +43,9 @@ import {
   useRevertDriverEnrollmentKey,
 } from '@/hooks/use-drivers';
 import { trackingState, useManagerFleetLive } from '@/hooks/use-tracking';
+import { useManagerVehicles } from '@/hooks/use-vehicles';
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// The categories an organization can belong to. Public service has no
-// organization, so it is not offered here.
-const ORG_CATEGORIES = [
-  { value: 'SCHOOL', label: 'School' },
-  { value: 'UNIVERSITY', label: 'University' },
-  { value: 'OFFICE', label: 'Office' },
-];
-
-const categoryLabel = (value) =>
-  ORG_CATEGORIES.find((c) => c.value === value)?.label || value;
 
 const EMPTY_FORM = {
   name: '',
@@ -65,11 +54,8 @@ const EMPTY_FORM = {
   nicNumber: '',
   licenseCardNumber: '',
   password: '',
-  // 'existing' picks from the organization list, 'new' names one to create.
-  organizationMode: 'existing',
-  organizationCategory: '',
-  organizationId: '',
-  organizationName: '',
+  // The vehicle ID of a vehicle already in the fleet. Vehicles are added on the
+  // Vehicles page; the driver takes that vehicle's organization.
   vehicleNumber: '',
   // Off by default: a driver is enrollable by anyone holding their key unless
   // the manager deliberately puts them behind approval.
@@ -77,15 +63,15 @@ const EMPTY_FORM = {
 };
 
 // A new driver needs a name, a password and the vehicle they will drive. An
-// email is optional because every driver gets a driver ID to sign in with, and
-// an organization is optional because public-service drivers have none.
+// email is optional because every driver gets a driver ID to sign in with. There
+// is no organization here: it comes from the vehicle.
 function validate(form, { requirePassword }) {
   const errors = [];
   if (!form.name.trim()) errors.push('Full name is required.');
   // Only on create: the edit dialog has no vehicle field, since a vehicle is
   // reassigned from the Vehicles page.
   if (requirePassword && !form.vehicleNumber.trim()) {
-    errors.push('A vehicle number is required.');
+    errors.push('Choose the vehicle this driver will drive.');
   }
   if (form.email.trim() && !emailRegex.test(form.email.trim())) {
     errors.push('Enter a valid email address, or leave it blank.');
@@ -99,24 +85,12 @@ function validate(form, { requirePassword }) {
   if (requirePassword && form.password && form.password.length < 8) {
     errors.push('The password must be at least 8 characters.');
   }
-  if (requirePassword && form.organizationMode === 'new' && form.organizationName.trim()
-    && !form.organizationCategory) {
-    errors.push('Choose a category for the new organization.');
-  }
   return errors;
 }
 
 // Only the fields the manager actually filled in are sent. An empty string
 // would ask the backend to store a blank email rather than none at all.
 function createPayload(form) {
-  const organization = form.organizationMode === 'new'
-    ? {
-      ...(form.organizationName.trim()
-        ? { organizationName: form.organizationName.trim() } : {}),
-      ...(form.organizationCategory ? { organizationCategory: form.organizationCategory } : {}),
-    }
-    : (form.organizationId ? { organizationId: form.organizationId } : {});
-
   return {
     name: form.name.trim(),
     password: form.password,
@@ -125,12 +99,19 @@ function createPayload(form) {
     ...(form.nicNumber.trim() ? { nicNumber: form.nicNumber.trim() } : {}),
     ...(form.licenseCardNumber.trim()
       ? { licenseCardNumber: form.licenseCardNumber.trim() } : {}),
-    // Canonicalised here as well as on blur, since the form can be submitted
-    // with Enter while the field still has focus.
-    ...(form.vehicleNumber.trim() ? { vehicleNumber: tidyPlate(form.vehicleNumber) } : {}),
+    ...(form.vehicleNumber ? { vehicleNumber: form.vehicleNumber } : {}),
     isPrivate: Boolean(form.isPrivate),
-    ...organization,
   };
+}
+
+// Plate, name, organization, and who drives it now, since picking a vehicle
+// that has a driver moves it to the new one.
+function vehicleOptionLabel(vehicle) {
+  const parts = [vehicle.numberPlate || vehicle.vehicleId];
+  if (vehicle.vehicleName && vehicle.vehicleName !== vehicle.numberPlate) parts.push(vehicle.vehicleName);
+  parts.push(vehicle.organization?.name || 'No organization');
+  const driverName = vehicle.driverId?.name;
+  return driverName ? `${parts.join(' · ')} (moves from ${driverName})` : parts.join(' · ');
 }
 
 function SectionHeading({ step, children }) {
@@ -271,11 +252,9 @@ export function ManagerAccountsPage() {
   // Position is per vehicle, but a manager reads this page by driver, so the
   // snapshot is keyed back to the driver the backend reports on each record.
   const fleetQ = useManagerFleetLive();
-  // Declared before the mutations because the organization query keys off the
-  // category the form is currently on.
   const [form, setForm] = useState(EMPTY_FORM);
-  // The organization list is per category, so it only loads once one is picked.
-  const organizationsQ = useOrganizations(form.organizationCategory);
+  // The fleet the new driver's vehicle is picked from.
+  const vehiclesQ = useManagerVehicles();
   const createM = useCreateDriver();
   const updateM = useUpdateDriver();
   const deleteM = useDeleteDriver();
@@ -325,7 +304,7 @@ export function ManagerAccountsPage() {
   }, []);
 
   const drivers = driversQ.data?.data || [];
-  const organizations = organizationsQ.data?.data || [];
+  const fleet = vehiclesQ.data?.data || [];
 
   const liveByDriverId = useMemo(() => {
     const byDriver = new Map();
@@ -362,8 +341,6 @@ export function ManagerAccountsPage() {
       phoneNumber: driver.phoneNumber || '',
       nicNumber: driver.nicNumber || '',
       licenseCardNumber: driver.licenseCardNumber || '',
-      organizationCategory: driver.organization?.serviceType || '',
-      organizationId: driver.organization?._id || '',
       isPrivate: Boolean(driver.isPrivate),
     });
     setServerError(null);
@@ -389,7 +366,6 @@ export function ManagerAccountsPage() {
             phoneNumber: form.phoneNumber,
             nicNumber: form.nicNumber,
             licenseCardNumber: form.licenseCardNumber,
-            organizationId: form.organizationId || null,
             isPrivate: Boolean(form.isPrivate),
           },
         });
@@ -1013,138 +989,40 @@ export function ManagerAccountsPage() {
                 </div>
               </section>
 
-              <section className="space-y-4 py-6">
-                <SectionHeading step={2}>Organization</SectionHeading>
-
-                {/* Picking from the list and adding a new one are the same
-                    decision, so they share one control rather than hiding the
-                    second behind a separate dialog. */}
-                <div
-                  role="group"
-                  aria-label="How to set the organization"
-                  className="inline-flex rounded-full bg-surface-muted p-1"
-                >
-                  {[
-                    { value: 'existing', label: 'Choose existing' },
-                    { value: 'new', label: 'Create new' },
-                  ].map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      aria-pressed={form.organizationMode === option.value}
-                      onClick={() => setForm((p) => ({
-                        ...p,
-                        organizationMode: option.value,
-                        organizationId: '',
-                        organizationName: '',
-                      }))}
-                      className={`rounded-full px-5 py-2 coarse:min-h-11 text-sm font-medium transition-colors ${
-                        form.organizationMode === option.value
-                          ? 'bg-foreground text-background'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-
+              <section className="space-y-4 pt-6">
+                <SectionHeading step={2}>Vehicle and app access</SectionHeading>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="ob-org-category">Organization category</Label>
-                    <Select
-                      value={form.organizationCategory}
-                      onValueChange={(value) => setForm((p) => ({
-                        ...p, organizationCategory: value, organizationId: '',
-                      }))}
-                    >
-                      <SelectTrigger id="ob-org-category">
-                        <SelectValue placeholder="Select category…" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {ORG_CATEGORIES.map((category) => (
-                          <SelectItem key={category.value} value={category.value}>
-                            {category.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {form.organizationMode === 'existing' ? (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="ob-org">Organization</Label>
+                    <Label htmlFor="ob-vehicle">Vehicle</Label>
+                    {fleet.length === 0 && !vehiclesQ.isLoading ? (
+                      <p className="text-sm text-muted-foreground">
+                        Add a vehicle first on the{' '}
+                        <Link to="/manager/vehicles" className="font-medium text-primary underline-offset-4 hover:underline">
+                          Vehicles page
+                        </Link>
+                        .
+                      </p>
+                    ) : (
                       <Select
-                        value={form.organizationId}
-                        onValueChange={(value) => setForm((p) => ({ ...p, organizationId: value }))}
-                        disabled={!form.organizationCategory || organizationsQ.isLoading}
+                        value={form.vehicleNumber}
+                        onValueChange={(value) => setForm((p) => ({ ...p, vehicleNumber: value }))}
+                        disabled={vehiclesQ.isLoading}
                       >
-                        <SelectTrigger id="ob-org">
-                          <SelectValue
-                            placeholder={
-                              form.organizationCategory
-                                ? 'Select an organization…'
-                                : 'Choose a category first'
-                            }
-                          />
+                        <SelectTrigger id="ob-vehicle">
+                          <SelectValue placeholder="Select a vehicle…" />
                         </SelectTrigger>
                         <SelectContent>
-                          {organizations.length === 0 ? (
-                            <div className="px-3 py-2 text-sm text-muted-foreground">
-                              No organizations yet. Use Create new.
-                            </div>
-                          ) : (
-                            organizations.map((organization) => (
-                              <SelectItem key={organization._id} value={organization._id}>
-                                {organization.name}
-                              </SelectItem>
-                            ))
-                          )}
+                          {fleet.map((vehicle) => (
+                            <SelectItem key={vehicle.vehicleId} value={vehicle.vehicleId}>
+                              {vehicleOptionLabel(vehicle)}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="ob-org-new">Organization name</Label>
-                      <Input
-                        id="ob-org-new"
-                        value={form.organizationName}
-                        onChange={setField('organizationName')}
-                        placeholder={
-                          form.organizationCategory
-                            ? `Name of the ${categoryLabel(form.organizationCategory).toLowerCase()}`
-                            : 'Choose a category first'
-                        }
-                        disabled={!form.organizationCategory}
-                        autoComplete="off"
-                      />
-                    </div>
-                  )}
-                </div>
-              </section>
-
-              <section className="space-y-4 pt-6">
-                <SectionHeading step={3}>Vehicle and app access</SectionHeading>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ob-vehicle">Vehicle number</Label>
-                    <Input
-                      id="ob-vehicle"
-                      value={form.vehicleNumber}
-                      // Plates and vehicle IDs are both upper case, so "pf2327"
-                      // becomes "PF2327" as it is typed.
-                      onChange={(e) => setForm((p) => ({
-                        ...p, vehicleNumber: cleanPlateInput(e.target.value),
-                      }))}
-                      // The hyphen goes in on blur, and only when the value
-                      // reads as a plate: this field also takes a vehicle ID,
-                      // which has no format to impose.
-                      onBlur={(e) => setForm((p) => ({
-                        ...p, vehicleNumber: tidyPlate(e.target.value),
-                      }))}
-                      placeholder={`${PLATE_PLACEHOLDER} or a vehicle ID`}
-                      autoComplete="off"
-                    />
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      The driver takes this vehicle&apos;s organization.
+                    </p>
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="ob-password">Password</Label>
@@ -1299,57 +1177,11 @@ export function ManagerAccountsPage() {
               {editTarget?.driverCode ? ` (${editTarget.driverCode})` : ''}.
             </p>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="drv-org-category">Organization category</Label>
-              <Select
-                value={form.organizationCategory}
-                onValueChange={(value) => setForm((p) => ({
-                  ...p, organizationCategory: value, organizationId: '',
-                }))}
-              >
-                <SelectTrigger id="drv-org-category">
-                  <SelectValue placeholder="None" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ORG_CATEGORIES.map((category) => (
-                    <SelectItem key={category.value} value={category.value}>
-                      {category.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="drv-org">Organization</Label>
-              <Select
-                value={form.organizationId}
-                onValueChange={(value) => setForm((p) => ({ ...p, organizationId: value }))}
-                disabled={!form.organizationCategory}
-              >
-                <SelectTrigger id="drv-org">
-                  <SelectValue
-                    placeholder={
-                      form.organizationCategory ? 'Select an organization…' : 'Choose a category first'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {organizations.length === 0 ? (
-                    <div className="px-3 py-2 text-sm text-muted-foreground">
-                      No organizations in this category
-                    </div>
-                  ) : (
-                    organizations.map((organization) => (
-                      <SelectItem key={organization._id} value={organization._id}>
-                        {organization.name}
-                      </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Organization: {editTarget?.organization
+              ? `${editTarget.organization.name} (${categoryLabel(editTarget.organization.serviceType)})`
+              : 'None'}. It comes from the driver&apos;s vehicle and is changed on the Vehicles page.
+          </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="drv-phone">Phone</Label>

@@ -19,7 +19,8 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   cleanPlateInput, isValidPlate, tidyPlate, PLATE_FORMAT_MESSAGE, PLATE_PLACEHOLDER,
 } from '@/lib/number-plate';
-import { SERVICE_TYPES } from '@/lib/serviceTypes';
+import { OrganizationPicker } from '@/components/shared/organization-picker';
+import { organizationError, serviceTypeForCategory } from '@/lib/organization-choice';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
@@ -37,39 +38,41 @@ import {
   useUpdateManagerVehicle,
   useRequestDeleteVehicle,
 } from '@/hooks/use-vehicles';
-import { useOrganizations } from '@/hooks/use-drivers';
+import { useOrganizations, useCreateOrganization } from '@/hooks/use-drivers';
 
-// Public service has no organization, so it is not offered here.
-const ORG_CATEGORIES = [
-  { value: 'SCHOOL', label: 'School' },
-  { value: 'UNIVERSITY', label: 'University' },
-  { value: 'OFFICE', label: 'Office' },
-];
 const VEHICLE_TYPES = ['AC', 'NON-AC', 'DELUXE', 'SLEEPER'];
 const MAINTENANCE_STATUSES = ['ACTIVE', 'MAINTENANCE', 'OUT_OF_SERVICE'];
+// No vehicle ID (the backend generates one from the plate) and no service type
+// (it follows the organization).
 const EMPTY_CREATE = {
-  vehicleId: '', vehicleName: '', numberPlate: '',
+  vehicleName: '', numberPlate: '',
   routeMode: 'EXISTING', routeId: '',
-  vehicleType: 'AC', serviceType: 'PUBLIC',
+  vehicleType: 'AC',
   organizationCategory: '', organizationId: '',
   reason: '',
 };
 
-// A vehicle needs an ID and a plate. Who drives it is set up on the Drivers
-// page, so nothing about a driver is collected here.
-function validateCreate(form, vehicles = []) {
-  if (!form.vehicleId.trim() || !form.numberPlate.trim()) {
-    return 'Please complete Vehicle ID and Number Plate.';
+// A vehicle needs a plate. Who drives it is set up on the Drivers page, so
+// nothing about a driver is collected here.
+function validateCreate(form) {
+  if (!form.numberPlate.trim()) {
+    return 'Please enter the number plate.';
   }
   if (!isValidPlate(form.numberPlate)) {
     return PLATE_FORMAT_MESSAGE;
   }
-  const enteredId = form.vehicleId.trim().toLowerCase();
-  if (vehicles.some((v) => (v.vehicleId || '').trim().toLowerCase() === enteredId)) {
-    return `Vehicle ID "${form.vehicleId.trim()}" is already in use.`;
-  }
-  return null;
+  return organizationError(form);
 }
+
+// Only the organization goes to the backend; it works the service type out.
+const organizationPayload = (form) => (form.organizationId
+  ? { organizationId: form.organizationId, organizationCategory: form.organizationCategory }
+  : {});
+
+// A route has to run the same service as the vehicle, so the pickers only offer
+// those. Routes from before service types existed count as public.
+const routesForService = (routes, serviceType) =>
+  routes.filter((r) => (r.serviceType || 'PUBLIC') === serviceType);
 
 // A custom route that is not live yet has only a placeholder name, so the vehicle
 // says where the route is instead.
@@ -116,8 +119,12 @@ export function ManagerVehiclesPage() {
   const vehiclesQ = useManagerVehicles();
   const requestsQ = useManagerRequests();
   const [createForm, setCreateForm] = useState(EMPTY_CREATE);
-  // Per category, so it only loads once one is picked.
+  const [editVehicle, setEditVehicle] = useState(null);
+  const [editForm, setEditForm] = useState({});
+  // Per category, so each only loads once one is picked.
   const organizationsQ = useOrganizations(createForm.organizationCategory);
+  const editOrganizationsQ = useOrganizations(editForm.organizationCategory);
+  const createOrgM = useCreateOrganization();
   const createM = useCreateManagerVehicle();
   const updateVehicleM = useUpdateManagerVehicle();
   const deleteReqM = useRequestDeleteVehicle();
@@ -126,8 +133,6 @@ export function ManagerVehiclesPage() {
   const [createError, setCreateError] = useState(null);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
 
-  const [editVehicle, setEditVehicle] = useState(null);
-  const [editForm, setEditForm] = useState({});
   const [editError, setEditError] = useState(null);
 
   const [deleteTarget, setDeleteTarget] = useState(null); // vehicle object
@@ -141,6 +146,22 @@ export function ManagerVehiclesPage() {
   const vehicles = vehiclesQ.data?.data || [];
   const routes = useMemo(() => routesQ.data?.data || [], [routesQ.data]);
   const organizations = organizationsQ.data?.data || [];
+  const editOrganizations = editOrganizationsQ.data?.data || [];
+  const createRoutes = routesForService(routes, serviceTypeForCategory(createForm.organizationCategory));
+  const editRoutes = routesForService(routes, serviceTypeForCategory(editForm.organizationCategory));
+
+  // Adding an organization from the picker; it is selected straight away.
+  const createOrganization = (category) => async (name) => {
+    const result = await createOrgM.mutateAsync({ name, serviceType: category });
+    return result?.data;
+  };
+
+  // A new organization can mean a new service, which the chosen route may not run.
+  const keepRouteIfServed = (prevRouteId, nextCategory) => (
+    routesForService(routes, serviceTypeForCategory(nextCategory)).some((r) => r.routeId === prevRouteId)
+      ? prevRouteId
+      : ''
+  );
 
   // A delete "request" needs super-admin approval before it does anything —
   // without this, nothing in the table shows a request is even in flight
@@ -190,11 +211,19 @@ export function ManagerVehiclesPage() {
   };
 
   const handleSubmit = async () => {
-    const err = validateCreate(createForm, vehicles);
+    const err = validateCreate(createForm);
     if (err) { setCreateError(err); return; }
     setCreateError(null);
     try {
-      const result = await createM.mutateAsync({ ...createForm });
+      const result = await createM.mutateAsync({
+        vehicleName: createForm.vehicleName,
+        numberPlate: createForm.numberPlate,
+        routeMode: createForm.routeMode,
+        routeId: createForm.routeId,
+        vehicleType: createForm.vehicleType,
+        reason: createForm.reason,
+        ...organizationPayload(createForm),
+      });
       if (result?.data?.vehicle) {
         toast('Vehicle created');
       } else {
@@ -215,7 +244,8 @@ export function ManagerVehiclesPage() {
       numberPlate: vehicle.numberPlate || '',
       routeId: vehicle.routeId || '',
       vehicleType: vehicle.vehicleType || 'AC',
-      serviceType: vehicle.serviceType || 'PUBLIC',
+      organizationCategory: vehicle.organization?.serviceType || '',
+      organizationId: vehicle.organization?._id || '',
       isActive: vehicle.isActive !== false,
       maintenanceStatus: vehicle.maintenanceStatus || 'ACTIVE',
     });
@@ -229,10 +259,21 @@ export function ManagerVehiclesPage() {
       setEditError(PLATE_FORMAT_MESSAGE);
       return;
     }
+    const orgError = organizationError(editForm);
+    if (orgError) {
+      setEditError(orgError);
+      return;
+    }
+    const { organizationCategory, organizationId, ...fields } = editForm;
     try {
       await updateVehicleM.mutateAsync({
         vehicleId: editVehicle.vehicleId,
-        payload: { ...editForm },
+        // null clears the organization, which makes the vehicle public.
+        payload: {
+          ...fields,
+          organizationId: organizationId || null,
+          ...(organizationId ? { organizationCategory } : {}),
+        },
       });
       toast('Vehicle updated');
       setEditVehicle(null);
@@ -453,8 +494,15 @@ export function ManagerVehiclesPage() {
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="cb-vehicleid" required>Vehicle ID</Label>
-                <Input id="cb-vehicleid" aria-required="true" value={createForm.vehicleId} onChange={setCreate('vehicleId')} placeholder="VEHICLE-001" />
+                <Label htmlFor="cb-plate" required>Number Plate</Label>
+                <Input
+                  id="cb-plate"
+                  aria-required="true"
+                  value={createForm.numberPlate}
+                  onChange={(e) => setCreateForm((p) => ({ ...p, numberPlate: cleanPlateInput(e.target.value) }))}
+                  onBlur={(e) => setCreateForm((p) => ({ ...p, numberPlate: tidyPlate(e.target.value) }))}
+                  placeholder={PLATE_PLACEHOLDER}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="cb-vehiclename">Vehicle Name (optional)</Label>
@@ -466,68 +514,19 @@ export function ManagerVehiclesPage() {
                 />
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="cb-plate" required>Number Plate</Label>
-              <Input
-                id="cb-plate"
-                aria-required="true"
-                value={createForm.numberPlate}
-                onChange={(e) => setCreateForm((p) => ({ ...p, numberPlate: cleanPlateInput(e.target.value) }))}
-                onBlur={(e) => setCreateForm((p) => ({ ...p, numberPlate: tidyPlate(e.target.value) }))}
-                placeholder={PLATE_PLACEHOLDER}
-              />
-            </div>
+            <p className="text-xs text-muted-foreground">The vehicle ID is created for you from the number plate.</p>
 
-            {/* The same organization the vehicle's drivers belong to. */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="cb-org-category">Organization category (optional)</Label>
-                <Select
-                  value={createForm.organizationCategory}
-                  onValueChange={(v) => setCreateForm((p) => ({
-                    ...p, organizationCategory: v, organizationId: '',
-                  }))}
-                >
-                  <SelectTrigger id="cb-org-category">
-                    <SelectValue placeholder="None" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ORG_CATEGORIES.map((c) => (
-                      <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cb-org">Organization</Label>
-                <Select
-                  value={createForm.organizationId}
-                  onValueChange={(v) => setCreateForm((p) => ({ ...p, organizationId: v }))}
-                  disabled={!createForm.organizationCategory}
-                >
-                  <SelectTrigger id="cb-org">
-                    <SelectValue
-                      placeholder={
-                        createForm.organizationCategory
-                          ? 'Select an organization…'
-                          : 'Choose a category first'
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {organizations.length === 0 ? (
-                      <div className="px-3 py-2 text-sm text-muted-foreground">
-                        No organizations in this category
-                      </div>
-                    ) : (
-                      organizations.map((o) => (
-                        <SelectItem key={o._id} value={o._id}>{o.name}</SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+            <OrganizationPicker
+              idPrefix="cb"
+              category={createForm.organizationCategory}
+              organizationId={createForm.organizationId}
+              organizations={organizations}
+              loading={organizationsQ.isLoading}
+              onCreate={createOrganization(createForm.organizationCategory)}
+              onChange={(next) => setCreateForm((p) => ({
+                ...p, ...next, routeId: keepRouteIfServed(p.routeId, next.organizationCategory),
+              }))}
+            />
 
             <div className="space-y-2">
               <Label>Route Assignment (optional)</Label>
@@ -559,10 +558,10 @@ export function ManagerVehiclesPage() {
                     <SelectValue placeholder="Select a route" />
                   </SelectTrigger>
                   <SelectContent>
-                    {routes.length === 0 ? (
-                      <div className="px-3 py-2 text-sm text-muted-foreground">No routes found</div>
+                    {createRoutes.length === 0 ? (
+                      <div className="px-3 py-2 text-sm text-muted-foreground">No routes for this service</div>
                     ) : (
-                      routes.map((r) => (
+                      createRoutes.map((r) => (
                         <SelectItem key={r.routeId} value={r.routeId}>
                           {r.routeName || r.routeId} ({r.routeId}){r.visibility === 'PRIVATE' ? ' · Custom' : ''}
                         </SelectItem>
@@ -579,13 +578,6 @@ export function ManagerVehiclesPage() {
                 <Select value={createForm.vehicleType} onValueChange={(v) => setCreateForm((p) => ({ ...p, vehicleType: v }))}>
                   <SelectTrigger id="cb-vehicletype"><SelectValue /></SelectTrigger>
                   <SelectContent>{VEHICLE_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cb-service">Service Type</Label>
-                <Select value={createForm.serviceType} onValueChange={(v) => setCreateForm((p) => ({ ...p, serviceType: v }))}>
-                  <SelectTrigger id="cb-service"><SelectValue /></SelectTrigger>
-                  <SelectContent>{SERVICE_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
             </div>
@@ -665,13 +657,13 @@ export function ManagerVehiclesPage() {
                   <SelectValue placeholder="Select a route" />
                 </SelectTrigger>
                 <SelectContent>
-                  {editForm.routeId && !routes.some((r) => r.routeId === editForm.routeId) ? (
+                  {editForm.routeId && !editRoutes.some((r) => r.routeId === editForm.routeId) ? (
                     <SelectItem value={editForm.routeId}>{editForm.routeId} (current)</SelectItem>
                   ) : null}
-                  {routes.length === 0 ? (
-                    <div className="px-3 py-2 text-sm text-muted-foreground">No routes found</div>
+                  {editRoutes.length === 0 ? (
+                    <div className="px-3 py-2 text-sm text-muted-foreground">No routes for this service</div>
                   ) : (
-                    routes.map((r) => (
+                    editRoutes.map((r) => (
                       <SelectItem key={r.routeId} value={r.routeId}>
                         {r.routeName || r.routeId} ({r.routeId}){r.visibility === 'PRIVATE' ? ' · Custom' : ''}
                       </SelectItem>
@@ -681,19 +673,21 @@ export function ManagerVehiclesPage() {
               </Select>
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <OrganizationPicker
+            idPrefix="eb"
+            category={editForm.organizationCategory}
+            organizationId={editForm.organizationId}
+            organizations={editOrganizations}
+            loading={editOrganizationsQ.isLoading}
+            onCreate={createOrganization(editForm.organizationCategory)}
+            onChange={(next) => setEditForm((p) => ({ ...p, ...next }))}
+          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="eb-vehicletype">Vehicle Type</Label>
               <Select value={editForm.vehicleType || 'AC'} onValueChange={(v) => setEditForm((p) => ({ ...p, vehicleType: v }))}>
                 <SelectTrigger id="eb-vehicletype"><SelectValue /></SelectTrigger>
                 <SelectContent>{VEHICLE_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="eb-service">Service Type</Label>
-              <Select value={editForm.serviceType || 'PUBLIC'} onValueChange={(v) => setEditForm((p) => ({ ...p, serviceType: v }))}>
-                <SelectTrigger id="eb-service"><SelectValue /></SelectTrigger>
-                <SelectContent>{SERVICE_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">

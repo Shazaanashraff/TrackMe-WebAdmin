@@ -14,9 +14,11 @@ vi.mock('@/hooks/use-vehicles', () => ({
   useRequestDeleteVehicle: vi.fn(),
 }));
 
-// The page reads the organization list for its category selects.
+// The page reads the organization list for the picker, per category, and can
+// add one from it.
 vi.mock('@/hooks/use-drivers', () => ({
   useOrganizations: vi.fn(() => ({ data: { data: [] }, isLoading: false })),
+  useCreateOrganization: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }));
 
 vi.mock('sonner', () => ({ toast: vi.fn() }));
@@ -30,6 +32,12 @@ import {
   useRequestDeleteVehicle,
 } from '@/hooks/use-vehicles';
 import { toast } from 'sonner';
+import { useOrganizations, useCreateOrganization } from '@/hooks/use-drivers';
+
+const SCHOOLS = [{ _id: 'org-1', name: 'Royal College', serviceType: 'SCHOOL' }];
+const schoolsOnly = (category) => ({
+  data: { data: category === 'SCHOOL' ? SCHOOLS : [] }, isLoading: false,
+});
 
 const ROUTES = [
   { routeId: 'PUB-1', routeName: 'Public Route', visibility: 'PUBLIC' },
@@ -47,7 +55,6 @@ async function fillForm(user, { routeMode = 'EXISTING' } = {}) {
   await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
   await screen.findByRole('dialog');
 
-  await user.type(screen.getByLabelText(/vehicle id/i), 'VEHICLE-99');
   await user.type(screen.getByLabelText(/vehicle name/i), 'Shuttle 99');
   // A real Sri Lankan plate: two or three letters, then four digits.
   await user.type(screen.getByLabelText(/number plate/i), 'ABC-1234');
@@ -253,7 +260,6 @@ describe('ManagerVehiclesPage route assignment toggle', () => {
 
     await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
     await screen.findByRole('dialog');
-    await user.type(screen.getByLabelText(/vehicle id/i), 'VEHICLE-98');
     await user.type(screen.getByLabelText(/vehicle name/i), 'Shuttle 98');
     // Three digits where a plate needs four.
     await user.type(screen.getByLabelText(/number plate/i), 'ABC-123');
@@ -263,19 +269,23 @@ describe('ManagerVehiclesPage route assignment toggle', () => {
     expect(createMut.mutateAsync).not.toHaveBeenCalled();
   }, 20000);
 
-  it('will not submit a Vehicle ID already in the fleet (issue #49)', async () => {
+  it('asks for no vehicle ID or service type: the ID is generated and the service follows the organization', async () => {
     const createMut = makeMutation();
-    const { user } = setup({ vehicles: VEHICLES, createMut }); // VEHICLES[0].vehicleId === 'VEHICLE-1'
+    const { user } = setup({ createMut });
 
-    await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
-    await screen.findByRole('dialog');
-    // Case-insensitive duplicate of the existing vehicle's ID.
-    await user.type(screen.getByLabelText(/vehicle id/i), 'vehicle-1');
-    await user.type(screen.getByLabelText(/number plate/i), 'ABC-1234');
+    await fillForm(user, { routeMode: 'CUSTOM' });
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByLabelText(/vehicle id/i)).toBeNull();
+    expect(within(dialog).queryByRole('combobox', { name: /service type/i })).toBeNull();
+    expect(within(dialog).getByText(/vehicle id is created for you/i)).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: /create vehicle|submit request/i }));
-
-    expect(await screen.findByText(/already in use/i)).toBeInTheDocument();
-    expect(createMut.mutateAsync).not.toHaveBeenCalled();
+    await waitFor(() => expect(createMut.mutateAsync).toHaveBeenCalledTimes(1), { timeout: 15000 });
+    const payload = createMut.mutateAsync.mock.calls[0][0];
+    expect(payload).not.toHaveProperty('vehicleId');
+    expect(payload).not.toHaveProperty('serviceType');
+    // No organization picked, so none is sent and the vehicle is public.
+    expect(payload).not.toHaveProperty('organizationId');
   }, 20000);
 
   it('tidies an accepted plate into its canonical form on blur', async () => {
@@ -324,7 +334,7 @@ describe('ManagerVehiclesPage route assignment toggle', () => {
 
     // Submit without filling anything
     await user.click(screen.getByRole('button', { name: /create vehicle|submit request/i }));
-    expect(screen.getByText(/please complete/i)).toBeInTheDocument();
+    expect(screen.getByText(/please enter the number plate/i)).toBeInTheDocument();
   });
 
   it('collects no driver details and points to the Drivers page instead', async () => {
@@ -345,21 +355,18 @@ describe('ManagerVehiclesPage route assignment toggle', () => {
 describe('ManagerVehiclesPage required-field indicators', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
-  it('marks Vehicle ID and Number Plate as required in the create dialog, not Vehicle Name', async () => {
+  it('marks Number Plate as required in the create dialog, not Vehicle Name', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
     const dialog = await screen.findByRole('dialog');
 
-    expect(screen.getByLabelText(/vehicle id/i)).toHaveAttribute('aria-required', 'true');
     expect(screen.getByLabelText(/number plate/i)).toHaveAttribute('aria-required', 'true');
     expect(screen.getByLabelText(/vehicle name/i)).not.toHaveAttribute('aria-required');
 
-    // Existing substring label queries must still resolve to exactly one field —
-    // the asterisk lives in a sibling span, not folded into the <label> text, so
-    // matching stays unambiguous. Scoped to the dialog: the table underneath has
-    // its own "Vehicle ID" column-sort button still in the DOM.
-    expect(within(dialog).getByText('Vehicle ID').textContent).toBe('Vehicle ID');
-    const marker = within(dialog).getByText('Vehicle ID').nextSibling;
+    // The asterisk lives in a sibling span, not folded into the <label> text, so
+    // substring label queries stay unambiguous.
+    expect(within(dialog).getByText('Number Plate').textContent).toBe('Number Plate');
+    const marker = within(dialog).getByText('Number Plate').nextSibling;
     expect(marker).toHaveTextContent('*');
   });
 
@@ -618,7 +625,7 @@ describe('ManagerVehiclesPage create-dialog discard confirmation', () => {
 
     await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
     await screen.findByRole('dialog');
-    await user.type(screen.getByLabelText(/vehicle id/i), 'VEHICLE-99');
+    await user.type(screen.getByLabelText(/vehicle name/i), 'Shuttle 99');
 
     await user.keyboard('{Escape}');
 
@@ -628,12 +635,12 @@ describe('ManagerVehiclesPage create-dialog discard confirmation', () => {
     // `hidden: true` because Radix marks background content aria-hidden while
     // the discard prompt is on top of it, not because it was actually closed.
     expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
-    expect(screen.getByLabelText(/vehicle id/i)).toHaveValue('VEHICLE-99');
+    expect(screen.getByLabelText(/vehicle name/i)).toHaveValue('Shuttle 99');
 
     await user.click(within(confirm).getByRole('button', { name: /^cancel$/i }));
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
-    expect(screen.getByLabelText(/vehicle id/i)).toHaveValue('VEHICLE-99');
+    expect(screen.getByLabelText(/vehicle name/i)).toHaveValue('Shuttle 99');
   });
 
   it('discards the form and closes the dialog when the discard prompt is confirmed', async () => {
@@ -641,7 +648,7 @@ describe('ManagerVehiclesPage create-dialog discard confirmation', () => {
 
     await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
     await screen.findByRole('dialog');
-    await user.type(screen.getByLabelText(/vehicle id/i), 'VEHICLE-99');
+    await user.type(screen.getByLabelText(/vehicle name/i), 'Shuttle 99');
 
     await user.keyboard('{Escape}');
     const confirm = await screen.findByRole('alertdialog');
@@ -657,7 +664,7 @@ describe('ManagerVehiclesPage create-dialog discard confirmation', () => {
 
     await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
     await screen.findByRole('dialog');
-    await user.type(screen.getByLabelText(/vehicle id/i), 'VEHICLE-99');
+    await user.type(screen.getByLabelText(/vehicle name/i), 'Shuttle 99');
 
     await user.click(screen.getByRole('button', { name: /^cancel$/i }));
 
@@ -677,7 +684,7 @@ describe('ManagerVehiclesPage misc edge cases (issue #27)', () => {
 
     await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
     await screen.findByRole('dialog');
-    await user.type(screen.getByLabelText(/vehicle id/i), 'STALE-ID');
+    await user.type(screen.getByLabelText(/number plate/i), 'ABC-1234');
     await user.type(screen.getByLabelText(/vehicle name/i), 'Stale Name');
 
     await user.click(screen.getByRole('button', { name: /^cancel$/i }));
@@ -686,7 +693,7 @@ describe('ManagerVehiclesPage misc edge cases (issue #27)', () => {
     await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
     await screen.findByRole('dialog');
 
-    expect(screen.getByLabelText(/vehicle id/i)).toHaveValue('');
+    expect(screen.getByLabelText(/number plate/i)).toHaveValue('');
     expect(screen.getByLabelText(/vehicle name/i)).toHaveValue('');
   });
 
@@ -772,4 +779,122 @@ describe('ManagerVehiclesPage misc edge cases (issue #27)', () => {
     expect(await screen.findByText('Vehicle not found')).toBeInTheDocument();
     expect(screen.queryByText(/an error occurred|request failed/i)).not.toBeInTheDocument();
   });
+});
+
+// ----------------------------------------------------------------
+// The vehicle owns the organization (backend src/utils/vehicleOrganization.js)
+// ----------------------------------------------------------------
+describe('ManagerVehiclesPage organization', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useOrganizations.mockImplementation(schoolsOnly);
+  });
+
+  async function openCreate(user) {
+    await user.click(screen.getByRole('button', { name: /^add vehicle$/i }));
+    await screen.findByRole('dialog');
+    await user.type(screen.getByLabelText(/number plate/i), 'ABC-1234');
+  }
+
+  it('sends the chosen organization, and shows the service type it gives', async () => {
+    const createMut = makeMutation();
+    const { user } = setup({ createMut });
+    await openCreate(user);
+
+    expect(screen.getByText(/service type: public/i)).toBeInTheDocument();
+    await chooseOption(user, /^organization category$/i, /^school$/i);
+    await chooseOption(user, /^organization$/i, /royal college/i);
+    expect(screen.getByText(/service type: school/i)).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/custom route/i));
+    await user.click(screen.getByRole('button', { name: /create vehicle|submit request/i }));
+
+    await waitFor(() => expect(createMut.mutateAsync).toHaveBeenCalledTimes(1), { timeout: 15000 });
+    const payload = createMut.mutateAsync.mock.calls[0][0];
+    expect(payload.organizationId).toBe('org-1');
+    expect(payload.organizationCategory).toBe('SCHOOL');
+    expect(payload).not.toHaveProperty('serviceType');
+  }, 20000);
+
+  it('will not submit a category with no organization chosen', async () => {
+    const createMut = makeMutation();
+    const { user } = setup({ createMut });
+    await openCreate(user);
+
+    await chooseOption(user, /^organization category$/i, /^school$/i);
+    await user.click(screen.getByRole('button', { name: /create vehicle|submit request/i }));
+
+    expect(await screen.findByText(/choose an organization, or set the category to none/i)).toBeInTheDocument();
+    expect(createMut.mutateAsync).not.toHaveBeenCalled();
+  }, 20000);
+
+  it('offers only routes that run the vehicle\'s service', async () => {
+    const routes = [...ROUTES, { routeId: 'SCH-1', routeName: 'School Run', serviceType: 'SCHOOL' }];
+    const { user } = setup({ routes });
+    await openCreate(user);
+
+    await user.click(screen.getByRole('combobox', { name: /^route$/i }));
+    expect(await screen.findByRole('option', { name: /public route/i })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /school run/i })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    await chooseOption(user, /^organization category$/i, /^school$/i);
+    await user.click(screen.getByRole('combobox', { name: /^route$/i }));
+    expect(await screen.findByRole('option', { name: /school run/i })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /public route/i })).toBeNull();
+  }, 20000);
+
+  it('adds a new organization from the picker and selects it', async () => {
+    const createOrg = vi.fn().mockResolvedValue({ data: { _id: 'org-new', name: 'Hill School', serviceType: 'SCHOOL' } });
+    useCreateOrganization.mockReturnValue({ mutateAsync: createOrg, isPending: false });
+    const createMut = makeMutation();
+    const { user } = setup({ createMut });
+    await openCreate(user);
+
+    await chooseOption(user, /^organization category$/i, /^school$/i);
+    await chooseOption(user, /^organization$/i, /create new/i);
+    await user.type(screen.getByLabelText(/new school/i), 'Hill School');
+    await user.click(screen.getByRole('button', { name: /^add$/i }));
+
+    await waitFor(() => expect(createOrg).toHaveBeenCalledWith({ name: 'Hill School', serviceType: 'SCHOOL' }));
+    await user.click(screen.getByLabelText(/custom route/i));
+    await user.click(screen.getByRole('button', { name: /create vehicle|submit request/i }));
+
+    await waitFor(() => expect(createMut.mutateAsync).toHaveBeenCalledTimes(1), { timeout: 15000 });
+    expect(createMut.mutateAsync.mock.calls[0][0].organizationId).toBe('org-new');
+  }, 20000);
+
+  it('edits the organization instead of a service type', async () => {
+    const updateMut = makeMutation();
+    const schoolVehicle = {
+      ...VEHICLES[0], routeId: '', serviceType: 'SCHOOL', organization: SCHOOLS[0],
+    };
+    const { user } = setup({ vehicles: [schoolVehicle], updateMut });
+    await user.click(screen.getByRole('button', { name: /edit/i }));
+    await screen.findByRole('dialog');
+
+    expect(screen.queryByRole('combobox', { name: /service type/i })).toBeNull();
+    expect(screen.getByRole('combobox', { name: /^organization$/i })).toHaveTextContent('Royal College');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(updateMut.mutateAsync).toHaveBeenCalledTimes(1));
+    const { payload } = updateMut.mutateAsync.mock.calls[0][0];
+    expect(payload.organizationId).toBe('org-1');
+    expect(payload).not.toHaveProperty('serviceType');
+  }, 20000);
+
+  it('clears the organization when the category is set to None', async () => {
+    const updateMut = makeMutation();
+    const schoolVehicle = {
+      ...VEHICLES[0], routeId: '', serviceType: 'SCHOOL', organization: SCHOOLS[0],
+    };
+    const { user } = setup({ vehicles: [schoolVehicle], updateMut });
+    await user.click(screen.getByRole('button', { name: /edit/i }));
+    await screen.findByRole('dialog');
+
+    await chooseOption(user, /^organization category$/i, /none/i);
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(updateMut.mutateAsync).toHaveBeenCalledTimes(1));
+    expect(updateMut.mutateAsync.mock.calls[0][0].payload.organizationId).toBeNull();
+  }, 20000);
 });

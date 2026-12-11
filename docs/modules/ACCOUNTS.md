@@ -100,6 +100,13 @@ model in [`AUTH.md`](../../../backend/docs/modules/AUTH.md).
 - **Role scoping is not cosmetic.** `ManagersPage` hooks must never be reachable from a manager
   route and vice versa — the backend is the real gate, but a UI regression that let one role reach
   the other's page would still be a bug worth its own test.
+- **Add Driver has no organization step and creates no vehicle** (2026-12-11). Its two sections are
+  "Driver details" and "Vehicle and app access". The vehicle is picked from this manager's fleet
+  (`useManagerVehicles`): each option reads plate · name · organization, plus "(moves from X)" when
+  another driver has it. An empty fleet shows "Add a vehicle first on the Vehicles page" instead of
+  the list. The body sends the vehicle's `vehicleId` as `vehicleNumber` and no organization fields.
+  Edit Driver shows the organization read-only ("It comes from the driver's vehicle and is changed
+  on the Vehicles page") and never sends `organizationId`. The backend refuses one anyway.
 - `ManagerAccountsPage`'s enrollment-key `ConfirmDialog` (rotate) is destructive-styled and always
   requires confirmation; the reveal ("Show key") action is not, since it's non-destructive.
 - The Drivers directory has a **Password** column (and a Password block on the phone card): "Show password" is one audited read per click, held in page state until Hide, never fetched with the list, disabled offline, dropped after a reset. It shares its error handling with the row menu's "View password" dialog.
@@ -113,7 +120,7 @@ model in [`AUTH.md`](../../../backend/docs/modules/AUTH.md).
 | Layer | File | What it locks |
 |---|---|---|
 | Unit | `src/pages/__tests__/ManagersPage.test.jsx` | manager directory CRUD, button migration (issue #49-ui), persistent row-scoped status-toggle error + inline delete-failure error (issue #43), required-field asterisk + `aria-required` on Name/Email/(create-mode) Password/Confirm — not on the edit dialog's optional password-reset fields (issue #11); 409 duplicate-email conflict shows the server's specific message, not a generic one (issue #26). |
-| Unit | `src/pages/__tests__/ManagerAccountsPage.test.jsx` | driver directory, create-driver validation, enrollment-key rotate/revert/reveal, per-row reveal independence (issue #68), **enrollment-key offline: "Show key" disabled offline for an uncached key with the "haven't viewed yet" tooltip; a key cached from an earlier reveal opens offline and re-opens after Hide (Offline & Caching Audit chunk 2)**, disable-driver confirmation (issue #50). |
+| Unit | `src/pages/__tests__/ManagerAccountsPage.test.jsx` | driver directory, create-driver validation, vehicle picked from the fleet (labels, empty fleet link, no organization step or fields), edit shows the organization read-only and sends none, enrollment-key rotate/revert/reveal, per-row reveal independence (issue #68), **enrollment-key offline: "Show key" disabled offline for an uncached key with the "haven't viewed yet" tooltip; a key cached from an earlier reveal opens offline and re-opens after Hide (Offline & Caching Audit chunk 2)**, disable-driver confirmation (issue #50). |
 | Unit | `src/hooks/__tests__/use-drivers.test.jsx` | `useDriverEnrollmentKey` is a query — fires only when `enabled`, serves cached data without a refetch (`staleTime: Infinity`), keeps a per-driver cache entry; `useRotateDriverEnrollmentKey` / `useRevertDriverEnrollmentKey` write their result into `qk.drivers.enrollmentKey(id)` on success. |
 | Unit | `src/lib/__tests__/queryClient.test.js` | `isCredentialQueryKey` flags `qk.drivers.enrollmentKey(id)`; `shouldDehydrateQuery` excludes it; the walk over every key factory asserts only the live key and the credential key are kept off disk. |
 | Unit | `src/components/shared/__tests__/confirm-dialog.test.jsx` | shared confirm/reject-with-reason modal behavior reused by disable-driver here. |

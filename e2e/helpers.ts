@@ -308,17 +308,21 @@ export async function mockManagerBackend(
   // outright; every one after that would be submitted for super-admin
   // approval instead (mirrors the backend's real branching, see src/api.js).
   await page.route('**/api/manager/vehicle-accounts', async (route) => {
-    const body = route.request().postDataJSON() as Partial<MockManagerVehicle> & { driverName?: string };
+    const body = route.request().postDataJSON() as Partial<MockManagerVehicle> & { organizationId?: string };
     vehicleRequests.push(body);
+    // Like the backend: the ID is generated from the plate, the service type
+    // follows the organization (backend src/utils/vehicleId.js,
+    // vehicleOrganization.js), and a new vehicle has no driver.
+    const plate = String(body.numberPlate || '');
     const created: MockManagerVehicle = {
-      vehicleId: body.vehicleId as string,
+      vehicleId: `VEH-${plate.replace(/[^A-Z0-9]/gi, '').toUpperCase()}-TEST`,
       vehicleName: body.vehicleName || body.numberPlate,
-      numberPlate: body.numberPlate as string,
+      numberPlate: plate,
       routeId: body.routeId || null,
       vehicleType: body.vehicleType,
-      serviceType: body.serviceType,
+      serviceType: 'PUBLIC',
       isActive: true,
-      driverId: body.driverName ? { name: body.driverName } : null,
+      driverId: null,
       organization: null,
     };
     if (vehicles.length === 0) {

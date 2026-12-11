@@ -18,6 +18,20 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-12-11: The vehicle owns the organization; one way to create vehicles and drivers
+- **Branch:** feature/vehicle-owns-organization
+- **Modules touched:** [BUSES](modules/BUSES.md), [ACCOUNTS](modules/ACCOUNTS.md), [OPERATIONS](modules/OPERATIONS.md), [ENROLLMENT_REQUESTS](modules/ENROLLMENT_REQUESTS.md)
+- **What changed:**
+  - New shared `OrganizationPicker` (category, organization, inline Create new) and `lib/organization-choice.js`.
+  - Vehicles: Add Vehicle drops the Vehicle ID (generated from the plate) and the Service Type; both dialogs use the picker; route lists show only routes of the vehicle's service.
+  - Drivers: Add Driver drops the Organization step and picks the vehicle from the fleet instead of a typed number; Edit Driver shows the organization read-only.
+  - Operations: the vehicle Edit dialog sets the organization instead of a service type.
+- **Why:** creating a driver could also create a vehicle, and both forms asked for the organization, so they could disagree. The vehicle is now the single source; its service type and its driver's organization follow from it.
+- **Contract impact:** matches the backend change on the same branch (`backend/docs/CHANGES.md`, 2026-12-11): `POST /api/manager/vehicle-accounts` ignores `vehicleId` and `serviceType`; `PUT /api/manager/vehicles/:id` takes `organizationId`; `POST /api/manager/drivers` needs a fleet vehicle and takes no organization; `PUT /api/vehicle/:id` refuses `serviceType`/`organization`/`vehicleId` and takes `organizationId` from a super admin.
+- **Tests:** ManagerVehiclesPage, ManagerAccountsPage and OperationsPage tests updated; new `organization-picker.test.jsx`; Playwright `cross-role-onboarding`, `custom-routes` and the vehicle create mock in `e2e/helpers.ts` updated.
+- **Docs updated:** BUSES.md §5a, ACCOUNTS.md, OPERATIONS.md, ENROLLMENT_REQUESTS.md, TESTING_GUIDE rows.
+- **Follow-ups / known issues:** school, university and office vehicles can only take routes of their own service (existing backend rule), so a public route is no longer offered to them. Playwright `custom-routes.spec.ts` "review the route, name it and confirm" fails on main too (`getByLabel('To')` also matches "Stop 1 name"); not touched here.
+
 ## 2026-11-28 — Sessions: stop early sign-outs, send Remember me (issue #143, web part)
 - **Branch:** issue/143-remember-me-sessions
 - **Modules touched:** [AUTH](modules/AUTH.md)

@@ -23,7 +23,6 @@ test.describe('Manager creates a custom-route vehicle', () => {
 
     const dialog = page.getByRole('dialog');
 
-    await dialog.getByLabel(/vehicle id/i).fill('CUST-VEH-1');
     await dialog.getByLabel(/vehicle name/i).fill('School Shuttle');
     await dialog.getByLabel(/number plate/i).fill('CAB-1234');
 
@@ -42,10 +41,12 @@ test.describe('Manager creates a custom-route vehicle', () => {
 
     expect(vehicleRequests).toHaveLength(1);
     expect(vehicleRequests[0]).toMatchObject({
-      vehicleId: 'CUST-VEH-1',
       numberPlate: 'CAB-1234',
       routeMode: 'CUSTOM',
     });
+    // No ID or service type is sent: the server generates and derives them.
+    expect(vehicleRequests[0]).not.toHaveProperty('vehicleId');
+    expect(vehicleRequests[0]).not.toHaveProperty('serviceType');
     // Custom mode must not smuggle a route id through.
     expect((vehicleRequests[0] as { routeId?: string }).routeId).toBeFalsy();
 
