@@ -49,12 +49,17 @@ export const qk = {
     list: () => ['drivers', 'list'],
     enrollmentKey: (driverId) => ['drivers', driverId, 'enrollment-key'],
   },
+  shuttles: {
+    all: () => ['shuttles'],
+    list: () => ['shuttles', 'list'],
+    enrollmentKey: (shuttleId) => ['shuttles', shuttleId, 'enrollment-key'],
+  },
   enrollmentRequests: {
     all: () => ['enrollment-requests'],
     // Keyed by driver as well as status, so one driver's roster and the full
     // list are cached separately instead of overwriting each other.
-    list: (status = 'PENDING', driverId = '') =>
-      ['enrollment-requests', 'list', status, driverId || 'all'],
+    list: (status = 'PENDING', driverId = '', shuttleId = '') =>
+      ['enrollment-requests', 'list', status, driverId || 'all', shuttleId || 'all'],
     count: () => ['enrollment-requests', 'count'],
   },
   enrollmentSchema: {

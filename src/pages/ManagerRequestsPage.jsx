@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/select';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 import { useManagerDrivers } from '@/hooks/use-drivers';
+import { useManagerShuttles } from '@/hooks/use-shuttles';
 import {
   useEnrollmentRequests,
   useApproveEnrollmentRequest,
@@ -84,9 +85,11 @@ export function ManagerRequestsPage() {
   const requested = (searchParams.get('status') || '').toUpperCase();
   const status = isStatus(requested) ? requested : 'PENDING';
   const driverId = searchParams.get('driver') || '';
+  const shuttleId = searchParams.get('shuttle') || '';
 
-  const requestsQ = useEnrollmentRequests(status, driverId);
+  const requestsQ = useEnrollmentRequests(status, driverId, shuttleId);
   const driversQ = useManagerDrivers();
+  const shuttlesQ = useManagerShuttles();
   const approve = useApproveEnrollmentRequest();
   const reject = useRejectEnrollmentRequest();
   const remove = useRemoveEnrollment();
@@ -108,6 +111,7 @@ export function ManagerRequestsPage() {
       ? `${driver.name} · ${driver.vehicle.numberPlate}`
       : `${driver.name} · No vehicle`,
   })), [driversQ.data]);
+  const shuttleOptions = shuttlesQ.data?.data || [];
 
   // A failed driver list must not take the roster down with it, so the picker
   // disables itself and the page carries on.
@@ -123,6 +127,14 @@ export function ManagerRequestsPage() {
     const params = new URLSearchParams(searchParams);
     if (next === ALL_DRIVERS) params.delete('driver');
     else params.set('driver', next);
+    params.delete('shuttle');
+    setSearchParams(params, { replace: true });
+  };
+  const setShuttle = (next) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === ALL_DRIVERS) params.delete('shuttle');
+    else params.set('shuttle', next);
+    params.delete('driver');
     setSearchParams(params, { replace: true });
   };
 
@@ -398,7 +410,7 @@ export function ManagerRequestsPage() {
 
   const target = pendingDecision?.request;
   const action = pendingDecision?.action;
-  const targetDriver = target?.driver?.name || 'this driver';
+  const targetDriver = target?.shuttle?.name || target?.driver?.name || 'this shuttle';
 
   const dialogCopy = {
     approve: {
@@ -415,7 +427,7 @@ export function ManagerRequestsPage() {
     },
     remove: {
       title: `Remove ${passengerLabel(target?.passenger)}?`,
-      description: `They will stop riding with ${targetDriver} and lose sight of the shuttle straight away. They can enrol again with the driver's key.`,
+      description: `They will stop riding with ${targetDriver} and lose sight of the shuttle straight away. They can enrol again with the shuttle key.`,
       confirmLabel: 'Remove',
       destructive: true,
     },
@@ -447,6 +459,13 @@ export function ManagerRequestsPage() {
             {driverOptions.map((option) => (
               <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+        <Select value={shuttleId || ALL_DRIVERS} onValueChange={setShuttle}
+          disabled={shuttlesQ.isLoading || !!shuttlesQ.error || !shuttleOptions.length}>
+          <SelectTrigger aria-label="Filter by shuttle" className="w-full sm:w-64"><SelectValue placeholder="All shuttles" /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL_DRIVERS}>All shuttles</SelectItem>
+            {shuttleOptions.map((shuttle) => <SelectItem key={shuttle._id} value={shuttle._id}>{shuttle.name}</SelectItem>)}
           </SelectContent>
         </Select>
 

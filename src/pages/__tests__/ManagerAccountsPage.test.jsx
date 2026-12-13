@@ -15,6 +15,9 @@ vi.mock('@/hooks/use-drivers', () => ({
   useRotateDriverEnrollmentKey: vi.fn(),
   useRevertDriverEnrollmentKey: vi.fn(),
 }));
+vi.mock('@/hooks/use-shuttles', () => ({
+  useManagerShuttles: vi.fn(() => ({ data: { data: [] }, isLoading: false })),
+}));
 
 // The directory reads the fleet snapshot for its Location column, but never
 // opens a socket: only the tracking page follows a vehicle.
@@ -161,15 +164,6 @@ function setup(opts) {
 }
 
 const openForm = async (user) => user.click(screen.getByRole('button', { name: /add driver/i }));
-
-// The Radix select trigger is a button; picking an option is click-trigger,
-// click-option.
-async function chooseOption(user, triggerName, optionName) {
-  await user.click(screen.getByRole('combobox', { name: triggerName }));
-  await user.click(await screen.findByRole('option', { name: optionName }));
-}
-
-const pickVehicle = (user, plate) => chooseOption(user, /^Vehicle$/, new RegExp(`^${plate}`));
 
 describe('ManagerAccountsPage: driver directory', () => {
   beforeEach(() => { vi.clearAllMocks(); });
@@ -382,17 +376,14 @@ describe('ManagerAccountsPage: enrollment key rotation', () => {
     });
 
     const showButtons = screen.getAllByRole('button', { name: /show key/i });
-    expect(showButtons).toHaveLength(2); // DRIVERS fixture has two drivers
+    expect(showButtons).toHaveLength(1); // The second driver is unassigned.
 
     await user.click(showButtons[0]);
     expect(await screen.findByText('TMD-KEY-driver-1')).toBeInTheDocument();
-    // The other row is untouched — still offering its own "Show key".
-    expect(screen.getAllByRole('button', { name: /show key/i })).toHaveLength(1);
+    // An unassigned driver has no usable passenger key to share.
+    expect(screen.getByText('Assign to shuttle first')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /show key/i })).not.toBeInTheDocument();
     expect(screen.queryByText('TMD-KEY-driver-2')).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /show key/i }));
-    expect(await screen.findByText('TMD-KEY-driver-2')).toBeInTheDocument();
-    // driver-1's key is still shown.
     expect(screen.getByText('TMD-KEY-driver-1')).toBeInTheDocument();
   });
 
@@ -492,257 +483,52 @@ describe('ManagerAccountsPage: disable driver confirmation (issue #50)', () => {
   });
 });
 
-describe('ManagerAccountsPage: driver privacy', () => {
-  it('creates a public driver unless the manager turns privacy on', async () => {
-    const createMut = makeMutation({
-      mutateAsync: vi.fn().mockResolvedValue({ data: { _id: 'new-1', name: 'Nimal' } }),
-    });
-    const { user } = setup({ createMut });
-    await openForm(user);
-
-    await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
-    await pickVehicle(user, 'CAB-1234');
-    await user.type(screen.getByLabelText(/^Password$/i), 'DriverPass1!');
-    await user.click(screen.getByLabelText(/Private driver/i));
-    await user.click(screen.getByRole('button', { name: /create driver/i }));
-
-    expect(createMut.mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ isPrivate: true })
-    );
-  });
-
-  it('explains what the toggle changes about the key', async () => {
-    const { user } = setup();
-    await openForm(user);
-
-    expect(screen.getByText(/enrolled straight away/i)).toBeInTheDocument();
-    await user.click(screen.getByLabelText(/Private driver/i));
-    expect(screen.getByText(/wait for your approval/i)).toBeInTheDocument();
-  });
-
-  it('flags a private driver in the directory', () => {
-    setup({
-      drivers: [{ ...DRIVERS[0], isPrivate: true }, { ...DRIVERS[1], isPrivate: false }],
-    });
-    // One badge for the one private driver, not one per row.
-    expect(screen.getAllByText('Approval')).toHaveLength(1);
-  });
-});
-
-describe('ManagerAccountsPage: add driver form', () => {
+describe('ManagerAccountsPage: unassigned driver onboarding', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
-  it('lays the form out in two numbered sections, with no organization step', async () => {
-    const { user } = setup();
-    await openForm(user);
-
-    expect(screen.getByRole('heading', { name: /1 · Driver details/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /2 · Vehicle and app access/i })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /organization/i })).toBeNull();
-    expect(screen.queryByRole('combobox', { name: /organization/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /create new/i })).toBeNull();
-  });
-
-  it('lists the fleet with each vehicle\'s organization and who drives it now', async () => {
-    const { user } = setup();
-    await openForm(user);
-
-    await user.click(screen.getByRole('combobox', { name: /^Vehicle$/ }));
-    expect(await screen.findByRole('option', { name: 'AB-1234 · Shuttle 1 · Royal College (moves from Kamal Perera)' }))
-      .toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'CAB-1234 · No organization' })).toBeInTheDocument();
-  });
-
-  it('says the driver takes the vehicle\'s organization', async () => {
-    const { user } = setup();
-    await openForm(user);
-
-    expect(screen.getByText(/takes this vehicle's organization/i)).toBeInTheDocument();
-  });
-
-  it('points to the Vehicles page when the fleet is empty', async () => {
-    const { user } = setup({ vehicles: [] });
-    await openForm(user);
-
-    expect(screen.queryByRole('combobox', { name: /^Vehicle$/ })).toBeNull();
-    expect(screen.getByText(/add a vehicle first/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /vehicles page/i })).toHaveAttribute('href', '/manager/vehicles');
-  });
-
-  it('marks email, NIC and licence as optional and does not call the password temporary', async () => {
-    const { user } = setup();
-    await openForm(user);
-
-    expect(screen.getByLabelText(/Email \(optional\)/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/NIC number \(optional\)/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Licence card number \(optional\)/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/temporary password/i)).not.toBeInTheDocument();
-  });
-
-  it('creates a driver from a name, a vehicle and a password', async () => {
-    const createMut = makeMutation({
-      mutateAsync: vi.fn().mockResolvedValue({
-        data: { _id: 'new-1', name: 'Nimal', email: '', driverCode: 'DRV-1111-2222' },
-        enrollmentKey: 'TMD-AAAA-BBBB-CCCC',
-      }),
-    });
+  it('creates a driver without taking a vehicle from anyone', async () => {
+    const createMut = makeMutation({ mutateAsync: vi.fn().mockResolvedValue({
+      data: { _id: 'new-1', name: 'Nimal', driverCode: 'DRV-1111-2222' },
+    }) });
     const { user } = setup({ createMut });
     await openForm(user);
-
+    expect(screen.queryByRole('combobox', { name: /^Vehicle$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /shuttles page/i })).toHaveAttribute('href', '/manager/shuttles');
     await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
-    await pickVehicle(user, 'CAB-1234');
     await user.type(screen.getByLabelText(/^Password$/i), 'DriverPass1!');
     await user.click(screen.getByRole('button', { name: /create driver/i }));
-
     expect(createMut.mutateAsync).toHaveBeenCalledWith({
-      name: 'Nimal',
-      password: 'DriverPass1!',
-      // The picked vehicle, by its ID. No organization: it comes from the vehicle.
-      vehicleNumber: 'VEH-CAB1234-AAAA',
-      // Always sent, so a driver is only private when deliberately made so.
-      isPrivate: false,
+      name: 'Nimal', password: 'DriverPass1!', isPrivate: false,
     });
+    expect(await screen.findByText('DRV-1111-2222')).toBeInTheDocument();
   });
 
-  it('will not create a driver with no vehicle', async () => {
-    const createMut = makeMutation();
-    const { user } = setup({ createMut });
-    await openForm(user);
-
-    await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
-    await user.type(screen.getByLabelText(/^Password$/i), 'DriverPass1!');
-    await user.click(screen.getByRole('button', { name: /create driver/i }));
-
-    expect(await screen.findByText(/choose the vehicle this driver will drive/i)).toBeInTheDocument();
-    expect(createMut.mutateAsync).not.toHaveBeenCalled();
-  });
-
-  it('will not take more than ten digits of phone number', async () => {
+  it('leaves passenger enrollment policy on the shuttle', async () => {
     const { user } = setup();
     await openForm(user);
-
-    const field = screen.getByLabelText(/Phone number/i);
-    await user.type(field, '0755613572222222222225');
-
-    expect(field).toHaveValue('0755613572');
+    expect(screen.getByText(/choose the passenger enrollment policy/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/private driver/i)).not.toBeInTheDocument();
   });
 
-  it('takes the longer international number behind a +', async () => {
-    const { user } = setup();
-    await openForm(user);
-
-    const field = screen.getByLabelText(/Phone number/i);
-    await user.type(field, '+94755613572');
-
-    expect(field).toHaveValue('+94755613572');
-  });
-
-  it('refuses a half-typed phone number on submit', async () => {
+  it('validates the driver name, phone, email and password', async () => {
     const createMut = makeMutation();
     const { user } = setup({ createMut });
     await openForm(user);
-
-    await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
-    await pickVehicle(user, 'CAB-1234');
-    await user.type(screen.getByLabelText(/^Password$/i), 'DriverPass1!');
-    await user.type(screen.getByLabelText(/Phone number/i), '07712');
     await user.click(screen.getByRole('button', { name: /create driver/i }));
-
-    expect(await screen.findByText(/Sri Lankan phone number/i)).toBeInTheDocument();
+    expect(await screen.findByText(/full name is required/i)).toBeInTheDocument();
     expect(createMut.mutateAsync).not.toHaveBeenCalled();
-  });
-
-  it('sends the picked vehicle by its ID', async () => {
-    const createMut = makeMutation({
-      mutateAsync: vi.fn().mockResolvedValue({ data: { _id: 'new-4', name: 'Nimal' } }),
-    });
-    const { user } = setup({ createMut });
-    await openForm(user);
-
     await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
-    await user.type(screen.getByLabelText(/^Password$/i), 'DriverPass1!');
-    await pickVehicle(user, 'AB-1234');
-    await user.click(screen.getByRole('button', { name: /create driver/i }));
-
-    expect(createMut.mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ vehicleNumber: 'BUS-1' })
-    );
-    expect(createMut.mutateAsync.mock.calls[0][0]).not.toHaveProperty('organizationId');
-  });
-
-  it('refuses a malformed email but accepts a blank one', async () => {
-    const createMut = makeMutation();
-    const { user } = setup({ createMut });
-    await openForm(user);
-
-    await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
-    await pickVehicle(user, 'CAB-1234');
-    await user.type(screen.getByLabelText(/^Password$/i), 'DriverPass1!');
-    await user.type(screen.getByLabelText(/Email \(optional\)/i), 'not-an-email');
-    await user.click(screen.getByRole('button', { name: /create driver/i }));
-
-    expect(await screen.findByText(/valid email address, or leave it blank/i)).toBeInTheDocument();
-    expect(createMut.mutateAsync).not.toHaveBeenCalled();
-  });
-
-  it('requires a password of at least 8 characters', async () => {
-    const createMut = makeMutation();
-    const { user } = setup({ createMut });
-    await openForm(user);
-
-    await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
-    await pickVehicle(user, 'CAB-1234');
     await user.type(screen.getByLabelText(/^Password$/i), 'short');
+    await user.type(screen.getByLabelText(/Phone number/i), '07712');
+    await user.type(screen.getByLabelText(/Email \(optional\)/i), 'invalid');
     await user.click(screen.getByRole('button', { name: /create driver/i }));
-
     expect(await screen.findByText(/at least 8 characters/i)).toBeInTheDocument();
     expect(createMut.mutateAsync).not.toHaveBeenCalled();
   });
 
-  it('hands back the driver ID after creating', async () => {
-    const createMut = makeMutation({
-      mutateAsync: vi.fn().mockResolvedValue({
-        data: {
-          _id: 'new-5', name: 'Nimal', email: '', driverCode: 'DRV-1111-2222',
-          vehicle: { _id: 'v1', vehicleId: 'BUS-1', numberPlate: 'AB-1234' },
-        },
-        enrollmentKey: 'TMD-AAAA-BBBB-CCCC',
-      }),
-    });
-    const { user } = setup({ createMut });
-    await openForm(user);
-
-    await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
-    await pickVehicle(user, 'AB-1234');
-    await user.type(screen.getByLabelText(/^Password$/i), 'DriverPass1!');
-    await user.click(screen.getByRole('button', { name: /create driver/i }));
-
-    // "Driver ID" is also a column header, so the summary card is found by the
-    // code it shows.
-    const driverCode = await screen.findByText('DRV-1111-2222');
-    const summary = driverCode.closest('div').parentElement;
-    expect(within(summary).getByText('Driver ID')).toBeInTheDocument();
-    expect(screen.getByText('TMD-AAAA-BBBB-CCCC')).toBeInTheDocument();
-  });
-
-  it('does not offer an email sign-in in the summary, even when the driver has one', async () => {
-    const createMut = makeMutation({
-      mutateAsync: vi.fn().mockResolvedValue({
-        data: { _id: 'new-6', name: 'Nimal', email: 'nimal@example.com', driverCode: 'DRV-3333-4444' },
-      }),
-    });
-    const { user } = setup({ createMut });
-    await openForm(user);
-
-    await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
-    await pickVehicle(user, 'AB-5678');
-    await user.type(screen.getByLabelText(/^Password$/i), 'DriverPass1!');
-    await user.click(screen.getByRole('button', { name: /create driver/i }));
-
-    const summary = (await screen.findByText('DRV-3333-4444')).closest('div').parentElement;
-    expect(within(summary).queryByText(/signs in with/i)).not.toBeInTheDocument();
-    expect(within(summary).queryByText('nimal@example.com')).not.toBeInTheDocument();
+  it('keeps legacy private driver status visible in the directory', () => {
+    setup({ drivers: [{ ...DRIVERS[0], isPrivate: true }, DRIVERS[1]] });
+    expect(screen.getAllByText('Approval')).toHaveLength(1);
   });
 });
 

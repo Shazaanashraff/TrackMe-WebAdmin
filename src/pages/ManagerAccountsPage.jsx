@@ -19,9 +19,6 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
-import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
@@ -43,7 +40,7 @@ import {
   useRevertDriverEnrollmentKey,
 } from '@/hooks/use-drivers';
 import { trackingState, useManagerFleetLive } from '@/hooks/use-tracking';
-import { useManagerVehicles } from '@/hooks/use-vehicles';
+import { useManagerShuttles } from '@/hooks/use-shuttles';
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -54,25 +51,15 @@ const EMPTY_FORM = {
   nicNumber: '',
   licenseCardNumber: '',
   password: '',
-  // The vehicle ID of a vehicle already in the fleet. Vehicles are added on the
-  // Vehicles page; the driver takes that vehicle's organization.
-  vehicleNumber: '',
   // Off by default: a driver is enrollable by anyone holding their key unless
   // the manager deliberately puts them behind approval.
   isPrivate: false,
 };
 
-// A new driver needs a name, a password and the vehicle they will drive. An
-// email is optional because every driver gets a driver ID to sign in with. There
-// is no organization here: it comes from the vehicle.
+// A new driver starts unassigned. Their sign-in ID is issued at creation.
 function validate(form, { requirePassword }) {
   const errors = [];
   if (!form.name.trim()) errors.push('Full name is required.');
-  // Only on create: the edit dialog has no vehicle field, since a vehicle is
-  // reassigned from the Vehicles page.
-  if (requirePassword && !form.vehicleNumber.trim()) {
-    errors.push('Choose the vehicle this driver will drive.');
-  }
   if (form.email.trim() && !emailRegex.test(form.email.trim())) {
     errors.push('Enter a valid email address, or leave it blank.');
   }
@@ -99,19 +86,8 @@ function createPayload(form) {
     ...(form.nicNumber.trim() ? { nicNumber: form.nicNumber.trim() } : {}),
     ...(form.licenseCardNumber.trim()
       ? { licenseCardNumber: form.licenseCardNumber.trim() } : {}),
-    ...(form.vehicleNumber ? { vehicleNumber: form.vehicleNumber } : {}),
     isPrivate: Boolean(form.isPrivate),
   };
-}
-
-// Plate, name, organization, and who drives it now, since picking a vehicle
-// that has a driver moves it to the new one.
-function vehicleOptionLabel(vehicle) {
-  const parts = [vehicle.numberPlate || vehicle.vehicleId];
-  if (vehicle.vehicleName && vehicle.vehicleName !== vehicle.numberPlate) parts.push(vehicle.vehicleName);
-  parts.push(vehicle.organization?.name || 'No organization');
-  const driverName = vehicle.driverId?.name;
-  return driverName ? `${parts.join(' · ')} (moves from ${driverName})` : parts.join(' · ');
 }
 
 function SectionHeading({ step, children }) {
@@ -139,7 +115,7 @@ function driverStatus(driver) {
 // survives both, and a key opened while online stays readable through a
 // disconnect. Offline, "Show key" only opens a key already in cache; one never
 // opened this session needs a connection (the key is never on disk).
-function EnrollmentKeyCell({ driver, isOnline, shown, onToggle, onKeyState }) {
+function EnrollmentKeyCell({ driver, shuttle, isOnline, shown, onToggle, onKeyState }) {
   const keyQ = useDriverEnrollmentKey(driver._id, { enabled: shown });
   const key = keyQ.data?.data?.enrollmentKey;
   const canRevert = keyQ.data?.data?.canRevert;
@@ -158,7 +134,7 @@ function EnrollmentKeyCell({ driver, isOnline, shown, onToggle, onKeyState }) {
 
   // Privacy changes what the key does, so it is flagged on the key itself rather
   // than as a column of its own.
-  const lock = driver.isPrivate ? (
+  const lock = (shuttle ? shuttle.enrollmentMode === 'APPROVAL' : driver.isPrivate) ? (
     <Badge variant="warning" title="Private: redeeming this key needs your approval">
       <Lock className="h-3 w-3" aria-hidden="true" />
       Approval
@@ -173,6 +149,10 @@ function EnrollmentKeyCell({ driver, isOnline, shown, onToggle, onKeyState }) {
       toast('Could not copy to clipboard');
     }
   };
+
+  if (!driver.vehicle && !shuttle) {
+    return <span className="text-muted-foreground">Assign to shuttle first</span>;
+  }
 
   if (!shown || !key) {
     const blockedOffline = !isOnline && !hasCachedKey;
@@ -249,12 +229,12 @@ export function ManagerAccountsPage() {
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
   const driversQ = useManagerDrivers();
+  const shuttlesQ = useManagerShuttles();
+  const [assignmentFilter, setAssignmentFilter] = useState('ALL');
   // Position is per vehicle, but a manager reads this page by driver, so the
   // snapshot is keyed back to the driver the backend reports on each record.
   const fleetQ = useManagerFleetLive();
   const [form, setForm] = useState(EMPTY_FORM);
-  // The fleet the new driver's vehicle is picked from.
-  const vehiclesQ = useManagerVehicles();
   const createM = useCreateDriver();
   const updateM = useUpdateDriver();
   const deleteM = useDeleteDriver();
@@ -304,7 +284,15 @@ export function ManagerAccountsPage() {
   }, []);
 
   const drivers = driversQ.data?.data || [];
-  const fleet = vehiclesQ.data?.data || [];
+  const assignedDriverIds = new Set([
+    ...(shuttlesQ.data?.data || []).map((s) => String(s.currentDriver?._id || '')).filter(Boolean),
+    ...drivers.filter((d) => d.vehicle).map((d) => String(d._id)),
+  ]);
+  const shuttleByDriverId = new Map((shuttlesQ.data?.data || []).filter((s) => s.currentDriver)
+    .map((s) => [String(s.currentDriver._id), s]));
+  const visibleDrivers = drivers.filter((d) => assignmentFilter === 'ALL'
+    || (assignmentFilter === 'ASSIGNED' ? assignedDriverIds.has(String(d._id))
+      : !assignedDriverIds.has(String(d._id))));
 
   const liveByDriverId = useMemo(() => {
     const byDriver = new Map();
@@ -538,7 +526,7 @@ export function ManagerAccountsPage() {
     try {
       await deleteM.mutateAsync({ driverId: deleteTarget._id });
       setDeleteTarget(null);
-      toast('Driver deleted');
+      toast('Driver retired');
     } catch (err) {
       // The backend refuses while a vehicle is still assigned; surface that
       // reason rather than a generic failure.
@@ -636,6 +624,9 @@ export function ManagerAccountsPage() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onSelect={() => navigate(`/manager/shuttles?driver=${encodeURIComponent(driver._id)}`)}>
+          {assignedDriverIds.has(String(driver._id)) ? 'Change shuttle assignment' : 'Assign to shuttle'}
+        </DropdownMenuItem>
         {!isOnline && (
           <DropdownMenuItem disabled>Unavailable offline</DropdownMenuItem>
         )}
@@ -670,7 +661,7 @@ export function ManagerAccountsPage() {
           className="text-destructive focus:text-destructive"
           onSelect={() => setDeleteTarget(driver)}
         >
-          Delete driver
+          Retire driver
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -761,12 +752,13 @@ export function ManagerAccountsPage() {
     },
     {
       id: 'enrollmentKey',
-      header: 'Enrollment key',
+      header: 'Service key',
       accessorKey: '_id',
       enableSorting: false,
       cell: (info) => (
         <EnrollmentKeyCell
           driver={info.row.original}
+          shuttle={shuttleByDriverId.get(String(info.row.original._id))}
           isOnline={isOnline}
           shown={Boolean(shownKeys[info.row.original._id])}
           onToggle={toggleKeyShown}
@@ -796,7 +788,7 @@ export function ManagerAccountsPage() {
     // give TanStack a new `columns` array every time and cost it its internal
     // state; the array must stay stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [revertable, shownKeys, toggleKeyShown, liveByDriverId, fleetQ.isLoading, navigate, isOnline, rememberRevertable, revealedPasswords, loadingPasswordId]);
+  ], [revertable, shownKeys, toggleKeyShown, liveByDriverId, fleetQ.isLoading, navigate, isOnline, rememberRevertable, revealedPasswords, loadingPasswordId, shuttlesQ.data]);
 
   // Below md the 11-column directory renders a card per row. Nothing is
   // dropped: there is no row-detail view, and the edit dialog exposes only the
@@ -874,10 +866,11 @@ export function ManagerAccountsPage() {
 
         <div>
           <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
-            Enrollment key
+            Service key
           </p>
           <EnrollmentKeyCell
             driver={driver}
+            shuttle={shuttleByDriverId.get(String(driver._id))}
             isOnline={isOnline}
             shown={Boolean(shownKeys[driver._id])}
             onToggle={toggleKeyShown}
@@ -909,6 +902,13 @@ export function ManagerAccountsPage() {
           </Button>
         }
       />
+
+      {drivers.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Driver assignment filter">
+        {['ALL', 'ASSIGNED', 'UNASSIGNED'].map((value) => <Button key={value} size="sm"
+          variant={assignmentFilter === value ? 'default' : 'outline'} onClick={() => setAssignmentFilter(value)}>
+          {value === 'ALL' ? 'All' : value === 'ASSIGNED' ? 'Assigned' : 'Unassigned'} ({value === 'ALL' ? drivers.length : drivers.filter((d) => assignedDriverIds.has(String(d._id)) === (value === 'ASSIGNED')).length})
+        </Button>)}
+      </div>}
 
       {onboarding && (
         <Card>
@@ -990,40 +990,8 @@ export function ManagerAccountsPage() {
               </section>
 
               <section className="space-y-4 pt-6">
-                <SectionHeading step={2}>Vehicle and app access</SectionHeading>
+                <SectionHeading step={2}>App access</SectionHeading>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ob-vehicle">Vehicle</Label>
-                    {fleet.length === 0 && !vehiclesQ.isLoading ? (
-                      <p className="text-sm text-muted-foreground">
-                        Add a vehicle first on the{' '}
-                        <Link to="/manager/vehicles" className="font-medium text-primary underline-offset-4 hover:underline">
-                          Vehicles page
-                        </Link>
-                        .
-                      </p>
-                    ) : (
-                      <Select
-                        value={form.vehicleNumber}
-                        onValueChange={(value) => setForm((p) => ({ ...p, vehicleNumber: value }))}
-                        disabled={vehiclesQ.isLoading}
-                      >
-                        <SelectTrigger id="ob-vehicle">
-                          <SelectValue placeholder="Select a vehicle…" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {fleet.map((vehicle) => (
-                            <SelectItem key={vehicle.vehicleId} value={vehicle.vehicleId}>
-                              {vehicleOptionLabel(vehicle)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                    <p className="text-xs text-muted-foreground">
-                      The driver takes this vehicle&apos;s organization.
-                    </p>
-                  </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="ob-password">Password</Label>
                     <PasswordInput
@@ -1035,21 +1003,13 @@ export function ManagerAccountsPage() {
                     />
                   </div>
                 </div>
-                <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="ob-private">Private driver</Label>
-                    <p className="text-sm text-muted-foreground">
-                      {form.isPrivate
-                        ? 'Passengers who redeem this key wait for your approval before they are enrolled.'
-                        : 'Anyone with this driver’s enrollment key is enrolled straight away.'}
-                    </p>
-                  </div>
-                  <Switch
-                    id="ob-private"
-                    checked={form.isPrivate}
-                    onCheckedChange={(checked) => setForm((p) => ({ ...p, isPrivate: checked }))}
-                  />
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  The driver starts unassigned. Assign them to a service on the{' '}
+                  <Link to="/manager/shuttles" className="font-medium text-primary underline-offset-4 hover:underline">
+                    Shuttles page
+                  </Link>.
+                </p>
+                <p className="text-sm text-muted-foreground">Choose the passenger enrollment policy when creating the shuttle.</p>
                 {serverError && (
                   <Alert variant="destructive">
                     <AlertDescription>
@@ -1131,7 +1091,7 @@ export function ManagerAccountsPage() {
 
       <DataTable
         columns={columns}
-        data={drivers}
+        data={visibleDrivers}
         isLoading={driversQ.isLoading}
         error={driversQ.error}
         onRetry={driversQ.refetch}
@@ -1216,21 +1176,6 @@ export function ManagerAccountsPage() {
               autoComplete="off"
             />
           </div>
-          <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
-            <div className="space-y-0.5">
-              <Label htmlFor="drv-private">Private driver</Label>
-              <p className="text-sm text-muted-foreground">
-                {form.isPrivate
-                  ? 'Passengers who redeem this key wait for your approval before they are enrolled.'
-                  : 'Anyone with this driver’s enrollment key is enrolled straight away.'}
-              </p>
-            </div>
-            <Switch
-              id="drv-private"
-              checked={form.isPrivate}
-              onCheckedChange={(checked) => setForm((p) => ({ ...p, isPrivate: checked }))}
-            />
-          </div>
         </div>
       </FormDialog>
 
@@ -1258,9 +1203,9 @@ export function ManagerAccountsPage() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => { if (!open && !deleteM.isPending) setDeleteTarget(null); }}
-        title={`Delete ${deleteTarget?.name || 'this driver'}?`}
-        description="This permanently deletes the driver account and their enrollment key. A driver still assigned to a vehicle cannot be deleted."
-        confirmLabel="Delete Driver"
+        title={`Retire ${deleteTarget?.name || 'this driver'}?`}
+        description="This revokes their sign-in while keeping trip and boarding history. Unassign them from their shuttle first."
+        confirmLabel="Retire Driver"
         destructive
         pending={deleteM.isPending}
         confirmDisabled={!isOnline}

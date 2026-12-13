@@ -80,7 +80,10 @@ describe('shouldDehydrateQuery — the persistence safety rail', () => {
     expect(liveKeys).toEqual([qk.vehicles.managerLive()]);
 
     const credentialKeys = keys.filter(isCredentialQueryKey);
-    expect(credentialKeys).toEqual([qk.drivers.enrollmentKey('placeholder')]);
+    expect(credentialKeys).toEqual([
+      qk.drivers.enrollmentKey('placeholder'),
+      qk.shuttles.enrollmentKey('placeholder'),
+    ]);
 
     for (const key of keys) {
       const decision = shouldDehydrateQuery({ queryKey: key, state: { status: 'success' } });

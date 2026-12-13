@@ -13,6 +13,9 @@ vi.mock('@/hooks/use-vehicles', () => ({
   useUpdateManagerVehicle: vi.fn(),
   useRequestDeleteVehicle: vi.fn(),
 }));
+vi.mock('@/hooks/use-shuttles', () => ({
+  useManagerShuttles: vi.fn(() => ({ data: { data: [] }, isLoading: false })),
+}));
 
 // The page reads the organization list for the picker, per category, and can
 // add one from it.

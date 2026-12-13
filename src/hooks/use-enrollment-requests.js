@@ -3,18 +3,18 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/api';
 import { qk } from '@/lib/queryKeys';
 
-export function useEnrollmentRequests(status = 'PENDING', driverId = '') {
+export function useEnrollmentRequests(status = 'PENDING', driverId = '', shuttleId = '') {
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: qk.enrollmentRequests.list(status, driverId),
-    queryFn: () => adminApi.getEnrollmentRequests(status, driverId),
+    queryKey: qk.enrollmentRequests.list(status, driverId, shuttleId),
+    queryFn: () => adminApi.getEnrollmentRequests(status, driverId, shuttleId),
   });
 
   // The unfiltered pending queue is the freshest answer to "how many are
   // pending", so it feeds the nav badge rather than leaving it on whatever
   // the count call last returned. A driver-filtered queue is a subset, so it
   // must not overwrite the badge with a smaller number.
-  const pending = status === 'PENDING' && !driverId && Array.isArray(query.data?.data)
+  const pending = status === 'PENDING' && !driverId && !shuttleId && Array.isArray(query.data?.data)
     ? query.data.data.length
     : null;
   useEffect(() => {

@@ -10,6 +10,9 @@ vi.mock('@/hooks/use-enrollment-requests', () => ({
   useRejectEnrollmentRequest: vi.fn(),
   useRemoveEnrollment: vi.fn(),
 }));
+vi.mock('@/hooks/use-shuttles', () => ({
+  useManagerShuttles: vi.fn(() => ({ data: { data: [] }, isLoading: false, error: null })),
+}));
 
 vi.mock('@/hooks/use-drivers', () => ({
   useManagerDrivers: vi.fn(),
@@ -245,12 +248,12 @@ describe('ManagerRequestsPage', () => {
   describe('the enrolled roster', () => {
     it('defaults to the pending queue', () => {
       setup();
-      expect(useEnrollmentRequests).toHaveBeenCalledWith('PENDING', '');
+      expect(useEnrollmentRequests).toHaveBeenCalledWith('PENDING', '', '');
     });
 
     it('asks for the enrolled riders when the URL says so', () => {
       setup({ requests: ENROLLED, route: '/manager/requests?status=ACTIVE' });
-      expect(useEnrollmentRequests).toHaveBeenCalledWith('ACTIVE', '');
+      expect(useEnrollmentRequests).toHaveBeenCalledWith('ACTIVE', '', '');
       expect(screen.getByText('Tharindu Silva')).toBeInTheDocument();
     });
 
@@ -259,12 +262,12 @@ describe('ManagerRequestsPage', () => {
       setup();
 
       await user.click(screen.getByRole('tab', { name: 'Enrolled' }));
-      expect(useEnrollmentRequests).toHaveBeenLastCalledWith('ACTIVE', '');
+      expect(useEnrollmentRequests).toHaveBeenLastCalledWith('ACTIVE', '', '');
     });
 
     it('narrows to one driver from the URL, and shows that in the picker', () => {
       setup({ requests: ENROLLED, route: '/manager/requests?status=ACTIVE&driver=d1' });
-      expect(useEnrollmentRequests).toHaveBeenCalledWith('ACTIVE', 'd1');
+      expect(useEnrollmentRequests).toHaveBeenCalledWith('ACTIVE', 'd1', '');
       // The picker states what is filtered, which is why the old
       // "Showing one driver" caption and "Show all drivers" button are gone.
       const picker = screen.getByRole('combobox', { name: /filter by driver or vehicle/i });
@@ -294,7 +297,7 @@ describe('ManagerRequestsPage', () => {
       await user.click(screen.getByRole('combobox', { name: /filter by driver or vehicle/i }));
       await user.click(await screen.findByRole('option', { name: /Kamal Perera · NB-1234/ }));
 
-      expect(useEnrollmentRequests).toHaveBeenLastCalledWith('ACTIVE', 'd1');
+      expect(useEnrollmentRequests).toHaveBeenLastCalledWith('ACTIVE', 'd1', '');
     });
 
     it('clears the filter when All drivers is chosen', async () => {
@@ -304,7 +307,7 @@ describe('ManagerRequestsPage', () => {
       await user.click(screen.getByRole('combobox', { name: /filter by driver or vehicle/i }));
       await user.click(await screen.findByRole('option', { name: 'All drivers' }));
 
-      expect(useEnrollmentRequests).toHaveBeenLastCalledWith('ACTIVE', '');
+      expect(useEnrollmentRequests).toHaveBeenLastCalledWith('ACTIVE', '', '');
     });
 
     it('disables the picker when the driver list fails, without losing the roster', () => {
@@ -347,7 +350,7 @@ describe('ManagerRequestsPage', () => {
 
     it('falls back to a sane tab when the URL asks for a status that does not exist', () => {
       setup({ route: '/manager/requests?status=NONSENSE' });
-      expect(useEnrollmentRequests).toHaveBeenCalledWith('PENDING', '');
+      expect(useEnrollmentRequests).toHaveBeenCalledWith('PENDING', '', '');
     });
   });
 

@@ -461,6 +461,24 @@ export const adminApi = {
 
   getManagerDrivers: () => request('/api/manager/drivers'),
 
+  getManagerShuttles: () => request('/api/manager/shuttles'),
+  createManagerShuttle: (payload) => request('/api/manager/shuttles', {
+    method: 'POST', body: JSON.stringify(payload),
+  }),
+  updateManagerShuttle: (shuttleId, payload) => request(`/api/manager/shuttles/${shuttleId}`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  }),
+  updateShuttleAssignment: (shuttleId, payload) =>
+    request(`/api/manager/shuttles/${shuttleId}/assignment`, {
+      method: 'PUT', body: JSON.stringify(payload),
+    }),
+  getShuttleEnrollmentKey: (shuttleId) =>
+    request(`/api/manager/shuttles/${shuttleId}/enrollment-key`),
+  rotateShuttleEnrollmentKey: (shuttleId) =>
+    request(`/api/manager/shuttles/${shuttleId}/enrollment-key/rotate`, { method: 'POST' }),
+  revertShuttleEnrollmentKey: (shuttleId) =>
+    request(`/api/manager/shuttles/${shuttleId}/enrollment-key/revert`, { method: 'POST' }),
+
   createManagerDriver: (payload) =>
     request('/api/manager/drivers', {
       method: 'POST',
@@ -506,9 +524,10 @@ export const adminApi = {
   // Passengers who redeemed a private driver's key wait here for a decision.
   // `status=ACTIVE` turns the same endpoint into the enrolled roster, and
   // `driverId` narrows it to one driver (404 if the caller does not own them).
-  getEnrollmentRequests: (status = 'PENDING', driverId = '') =>
+  getEnrollmentRequests: (status = 'PENDING', driverId = '', shuttleId = '') =>
     request(`/api/manager/enrollment-requests?status=${encodeURIComponent(status)}`
-      + (driverId ? `&driverId=${encodeURIComponent(driverId)}` : '')),
+      + (driverId ? `&driverId=${encodeURIComponent(driverId)}` : '')
+      + (shuttleId ? `&shuttleId=${encodeURIComponent(shuttleId)}` : '')),
 
   getEnrollmentRequestCount: () => request('/api/manager/enrollment-requests/count'),
 

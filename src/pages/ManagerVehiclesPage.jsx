@@ -39,6 +39,7 @@ import {
   useRequestDeleteVehicle,
 } from '@/hooks/use-vehicles';
 import { useOrganizations, useCreateOrganization } from '@/hooks/use-drivers';
+import { useManagerShuttles } from '@/hooks/use-shuttles';
 
 const VEHICLE_TYPES = ['AC', 'NON-AC', 'DELUXE', 'SLEEPER'];
 const MAINTENANCE_STATUSES = ['ACTIVE', 'MAINTENANCE', 'OUT_OF_SERVICE'];
@@ -117,6 +118,8 @@ export function ManagerVehiclesPage() {
   // tradeoff (issue #10), not an oversight. See docs/modules/BUSES.md §6.
   const isOnline = useOnlineStatus();
   const vehiclesQ = useManagerVehicles();
+  const shuttlesQ = useManagerShuttles();
+  const [assignmentFilter, setAssignmentFilter] = useState('ALL');
   const requestsQ = useManagerRequests();
   const [createForm, setCreateForm] = useState(EMPTY_CREATE);
   const [editVehicle, setEditVehicle] = useState(null);
@@ -144,6 +147,14 @@ export function ManagerVehiclesPage() {
   const routesQ = useManagerAssignableRoutes({ enabled: createOpen || !!editVehicle });
 
   const vehicles = vehiclesQ.data?.data || [];
+  const shuttles = shuttlesQ.data?.data || [];
+  const assignedVehicleIds = new Set([
+    ...shuttles.map((s) => String(s.currentVehicle?._id || '')).filter(Boolean),
+    ...vehicles.filter((v) => v.driverId).map((v) => String(v._id)),
+  ]);
+  const visibleVehicles = vehicles.filter((v) => assignmentFilter === 'ALL'
+    || (assignmentFilter === 'ASSIGNED' ? assignedVehicleIds.has(String(v._id))
+      : !assignedVehicleIds.has(String(v._id))));
   const routes = useMemo(() => routesQ.data?.data || [], [routesQ.data]);
   const organizations = organizationsQ.data?.data || [];
   const editOrganizations = editOrganizationsQ.data?.data || [];
@@ -298,6 +309,7 @@ export function ManagerVehiclesPage() {
 
   const renderActions = (vehicle) => (
     <div className="flex items-center justify-end gap-0.5 coarse:gap-2">
+      <Button size="sm" variant="ghost" asChild><Link to={`/manager/shuttles?vehicle=${encodeURIComponent(vehicle._id)}`}>{assignedVehicleIds.has(String(vehicle._id)) ? 'Change' : 'Assign'}</Link></Button>
       <IconAction
         label={isOnline ? 'Edit vehicle' : 'Edit vehicle (unavailable offline)'}
         disabled={!isOnline}
@@ -387,7 +399,7 @@ export function ManagerVehiclesPage() {
     // renderActions closes over openEdit, which is recreated every render; the
     // dependency list is the set of values it actually reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [pendingDeleteVehicleIds, isOnline]);
+  ], [pendingDeleteVehicleIds, isOnline, shuttlesQ.data]);
 
   // Below md the 9-column table cannot fit, so each row renders as a card.
   // Nothing is dropped: a card list has no width limit to fight, and this
@@ -462,14 +474,20 @@ export function ManagerVehiclesPage() {
       />
 
       {vehicles.length > 0 && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-2" aria-label="Vehicle assignment filter">
+            {['ALL', 'ASSIGNED', 'UNASSIGNED'].map((value) => <Button key={value} size="sm"
+              variant={assignmentFilter === value ? 'default' : 'outline'} onClick={() => setAssignmentFilter(value)}>
+              {value === 'ALL' ? 'All' : value === 'ASSIGNED' ? 'Assigned' : 'Unassigned'} ({value === 'ALL' ? vehicles.length : vehicles.filter((v) => assignedVehicleIds.has(String(v._id)) === (value === 'ASSIGNED')).length})
+            </Button>)}
+          </div>
           <StaleChip updatedAt={vehiclesQ.dataUpdatedAt} offline={!isOnline} />
         </div>
       )}
 
       <DataTable
         columns={columns}
-        data={vehicles}
+        data={visibleVehicles}
         isLoading={vehiclesQ.isLoading}
         error={vehiclesQ.error}
         onRetry={vehiclesQ.refetch}
