@@ -93,7 +93,10 @@ export function CustomRoutePreviewModal({
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{route?.isReRecording ? 'Review new route line' : 'Review recorded route'}</DialogTitle>
+          <DialogTitle>
+            {route?.isReRecording ? 'Review new route line' : 'Review recorded route'}
+            {route?.journey ? ` · ${route.journey}` : ''}
+          </DialogTitle>
           <DialogDescription>
             Built from {route?.acceptedRuns ?? 0} rides your driver recorded. Check it follows the right roads, then confirm.
           </DialogDescription>

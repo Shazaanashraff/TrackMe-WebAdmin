@@ -16,6 +16,7 @@ vi.mock('@/components/CustomRoutePreviewModal', () => ({
   CustomRoutePreviewModal: ({ open, route, onConfirm, onRecordMore }) => (open ? (
     <div role="dialog" data-testid="review-modal">
       <span>{route?.routeId}</span>
+      <span data-testid="review-journey">{route?.journey || ''}</span>
       <button type="button" onClick={() => onConfirm({ routeId: route.routeId, routeName: 'Run' })}>do-confirm</button>
       <button type="button" onClick={() => onRecordMore({ routeId: route.routeId, extraRuns: 2 })}>do-more</button>
     </div>
@@ -152,5 +153,33 @@ describe('ManagerCustomRoutesPage', () => {
     expect(reRecord.mutate).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: /start re-recording/i }));
     expect(reRecord.mutate.mock.calls[0][0]).toBe('CUST-3');
+  });
+});
+
+describe('ManagerCustomRoutesPage, pickup and drop', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const PAIRED = [
+    { ...ROUTES[2], routeId: 'CUST-P', direction: 'PICKUP', pairedRouteId: 'CUST-D', routeName: 'Morning run' },
+    { ...ROUTES[2], routeId: 'CUST-D', direction: 'DROP', pairedRouteId: 'CUST-P', routeName: 'Afternoon run' },
+  ];
+
+  it('labels both journeys of a shuttle', () => {
+    setup({ routes: PAIRED });
+    const labels = screen.getAllByTestId('route-journey').map((el) => el.textContent);
+    expect(labels).toContain('Pickup');
+    expect(labels).toContain('Drop');
+  });
+
+  it('adds no label for a vehicle with a single route', () => {
+    setup({ routes: [{ ...ROUTES[2], direction: 'PICKUP', pairedRouteId: '' }] });
+    expect(screen.queryByTestId('route-journey')).toBeNull();
+  });
+
+  it('tells the review dialog which journey the manager is confirming', async () => {
+    const user = userEvent.setup();
+    setup({ routes: [{ ...ROUTES[1], routeId: 'CUST-2', direction: 'DROP', pairedRouteId: 'CUST-1' }] });
+    await user.click(screen.getAllByRole('button', { name: 'Review' })[0]);
+    expect(screen.getByTestId('review-journey').textContent).toBe('Drop');
   });
 });

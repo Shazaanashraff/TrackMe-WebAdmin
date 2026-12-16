@@ -21,6 +21,7 @@ live to riders until the manager confirms.
 |---|---|
 | `src/pages/ManagerCustomRoutesPage.jsx` | The list: route, vehicle/driver, status ("Recording - ride 3 of 5" / "Ready to review" / "Live"), rides, distance. Review and Re-record actions. |
 | `src/components/CustomRoutePreviewModal.jsx` | Review and confirm: map (thick line over a darker outline, stop markers, optional thin line per ride), stats, "rides differ" warning, name/from/to/fare, editable stops, Record more rides, Confirm. |
+| `src/lib/journey.js` | `journeyLabel(route)`: "Pickup" / "Drop" for a shuttle that runs both journeys; null for a single-route vehicle (the backend tags every route PICKUP, so a lone one is not labelled). |
 | `src/hooks/use-custom-routes.js` | List (polled every 30 s), detail, pending count (nav badge), confirm / record-more / re-record mutations. |
 | `src/pages/ManagerVehiclesPage.jsx` | The "Custom route (driver records)" option at creation; the route column shows "Custom route - recording n of N" / "ready to review" until the route is live. |
 | `src/layout/AppShell.jsx` | "Custom routes" nav item with a pending-review count (managers only). |
@@ -45,7 +46,9 @@ live to riders until the manager confirms.
 | `GET /api/manager/custom-routes/count` | `{ pendingReview }` - nav badge |
 | `GET /api/manager/custom-routes/:routeId` | line (`pathPolyline`), `stops`, `runs[].pathPolyline`, `confidence`, `warning`, `isReRecording` |
 | `PATCH .../confirm`, `POST .../record-more`, `POST .../rerecord` | 409 when the route is not in the right state |
-| `GET /api/manager/vehicles` | rows carry `routeOrigin`, `routeStatus`, `routeProgress` |
+| `GET /api/manager/vehicles` | rows carry `routeOrigin`, `routeStatus`, `routeProgress`, and `dropRouteId` when the shuttle also runs a Drop |
+
+**Pickup and Drop.** A shuttle can have two custom routes: the morning Pickup (homes to school) and the afternoon Drop (school to homes). The list items carry `direction` and `pairedRouteId`; each route is reviewed and confirmed on its own. The list shows a Pickup / Drop badge under the route, the review dialog title says which journey it is (taken from the list row, since the detail call has no `direction`), and the vehicles table shows "Pickup: ... / Drop: ..." when `dropRouteId` is set.
 
 ## 5. Not visible in the UI
 

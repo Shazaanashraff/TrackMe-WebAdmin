@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/shared/page-header';
 import { DataTable } from '@/components/shared/data-table';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
+import { journeyLabel, JOURNEY_HINT } from '@/lib/journey';
 import { Button } from '@/components/ui/button';
 import { CustomRoutePreviewModal } from '@/components/CustomRoutePreviewModal';
 import { useOnlineStatus } from '@/hooks/use-online-status';
@@ -94,6 +95,11 @@ export function ManagerCustomRoutesPage() {
           <div>
             <span className="font-medium">{named ? route.routeName : 'Not named yet'}</span>
             <div className="text-xs font-mono text-muted-foreground">{route.routeId}</div>
+            {journeyLabel(route) ? (
+              <Badge variant="outline" className="mt-1" data-testid="route-journey" title={JOURNEY_HINT[journeyLabel(route)]}>
+                {journeyLabel(route)}
+              </Badge>
+            ) : null}
           </div>
         );
       },
@@ -198,6 +204,9 @@ export function ManagerCustomRoutesPage() {
                   {route.status === 'ACTIVE' && route.routeName ? route.routeName : 'Not named yet'}
                 </div>
                 <div className="text-xs font-mono text-muted-foreground">{route.routeId}</div>
+                {journeyLabel(route) ? (
+                  <Badge variant="outline" className="mt-1" data-testid="route-journey">{journeyLabel(route)}</Badge>
+                ) : null}
               </div>
               <Badge variant={route.status === 'ACTIVE' ? 'default' : 'secondary'}>{routeStateLabel(route)}</Badge>
             </div>
@@ -217,7 +226,9 @@ export function ManagerCustomRoutesPage() {
 
       <CustomRoutePreviewModal
         open={Boolean(reviewId)}
-        route={detailQ.data?.data}
+        route={detailQ.data?.data
+          ? { ...detailQ.data.data, journey: journeyLabel(routes.find((r) => r.routeId === reviewId)) }
+          : undefined}
         loading={detailQ.isLoading}
         saving={confirm.isPending || recordMore.isPending}
         error={reviewError || (detailQ.error ? errorMessage(detailQ.error, 'Could not load this route') : '')}

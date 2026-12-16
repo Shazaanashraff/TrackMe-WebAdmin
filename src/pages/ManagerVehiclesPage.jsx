@@ -371,7 +371,16 @@ export function ManagerVehiclesPage() {
         const state = customRouteState(i.row.original);
         if (state) return <Badge variant="secondary">{state}</Badge>;
         const routeName = i.row.original.routeName;
-        return routeName ? `${routeName} (${routeId})` : routeId;
+        const dropRouteId = i.row.original.dropRouteId;
+        const pickup = routeName ? `${routeName} (${routeId})` : routeId;
+        // A custom-route shuttle that also runs a school-to-home Drop shows both journeys.
+        if (!dropRouteId) return pickup;
+        return (
+          <div data-testid="vehicle-journeys">
+            <div><span className="text-muted-foreground">Pickup: </span>{pickup}</div>
+            <div><span className="text-muted-foreground">Drop: </span>{dropRouteId}</div>
+          </div>
+        );
       },
     },
     { id: 'service', header: 'Service', accessorKey: 'serviceType', cell: (i) => sentenceCase(i.getValue()) },

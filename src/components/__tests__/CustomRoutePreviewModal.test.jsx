@@ -80,6 +80,16 @@ describe('CustomRoutePreviewModal', () => {
     expect(within(dialog()).getByText('97% rides agree')).toBeTruthy();
   });
 
+  it('names the journey being reviewed when the shuttle runs both', () => {
+    setup({ route: { ...ROUTE, journey: 'Drop' } });
+    expect(within(dialog()).getByText('Review recorded route · Drop')).toBeTruthy();
+  });
+
+  it('keeps the plain title for a single-route shuttle', () => {
+    setup({ route: { ...ROUTE, journey: null } });
+    expect(within(dialog()).getByText('Review recorded route')).toBeTruthy();
+  });
+
   it('says it is a new line when a live route is being re-recorded', () => {
     setup({ route: { ...ROUTE, isReRecording: true } });
     expect(within(dialog()).getByText('Review new route line')).toBeTruthy();

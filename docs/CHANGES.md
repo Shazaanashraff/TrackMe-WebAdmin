@@ -18,6 +18,16 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-12-16: Managers see Pickup and Drop on custom routes
+- **Branch:** feat/manager-pickup-drop
+- **Modules touched:** custom routes, vehicles table ([CUSTOM_ROUTES.md](modules/CUSTOM_ROUTES.md))
+- **What changed:** the Custom routes list labels each journey of a two-journey shuttle "Pickup" or "Drop" (desktop and mobile card); the review dialog title names the journey ("Review recorded route · Drop"); the Vehicles table shows both routes ("Pickup: ... / Drop: ...") when the shuttle has a Drop. A single-route vehicle looks exactly as before.
+- **Why:** the driver app can now record Pickup and Drop separately (driver-app `90b365c`); managers confirm each one and need to tell them apart.
+- **Contract impact:** none; reads `direction`, `pairedRouteId` (custom-routes list) and `dropRouteId` (vehicles list), which the backend already sends.
+- **Tests:** new `lib/__tests__/journey.test.js`; additions to `ManagerCustomRoutesPage`, `CustomRoutePreviewModal`, `ManagerVehiclesPage` tests.
+- **Docs updated:** CUSTOM_ROUTES.md, TESTING_GUIDE row.
+- **Follow-ups / known issues:** the Vehicles table does not show the Drop route's recording progress (only its id); the live Tracking page does not label the running journey; not tried in a browser.
+
 ## 2026-12-11: The vehicle owns the organization; one way to create vehicles and drivers
 - **Branch:** feature/vehicle-owns-organization
 - **Modules touched:** [BUSES](modules/BUSES.md), [ACCOUNTS](modules/ACCOUNTS.md), [OPERATIONS](modules/OPERATIONS.md), [ENROLLMENT_REQUESTS](modules/ENROLLMENT_REQUESTS.md)

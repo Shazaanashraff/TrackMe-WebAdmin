@@ -196,6 +196,18 @@ describe('ManagerVehiclesPage', () => {
     expect(screen.queryByText(/Recording… \(/)).not.toBeInTheDocument();
   });
 
+  it('shows both journeys for a shuttle that has a Drop route', () => {
+    setup({ vehicles: [{ ...VEHICLES[0], dropRouteId: 'CUST-DROP-1' }] });
+    const cell = screen.getByTestId('vehicle-journeys');
+    expect(within(cell).getByText('Public Route (PUB-1)')).toBeInTheDocument();
+    expect(within(cell).getByText('CUST-DROP-1')).toBeInTheDocument();
+  });
+
+  it('shows no journeys block for a vehicle with one route', () => {
+    setup();
+    expect(screen.queryByTestId('vehicle-journeys')).not.toBeInTheDocument();
+  });
+
   it('says a custom route is ready to review once the rides are in', () => {
     const ready = {
       ...VEHICLES[0], routeId: 'CUST-AB12-0F3C9D', routeName: 'Recording…',
