@@ -47,7 +47,6 @@ export const qk = {
   drivers: {
     all: () => ['drivers'],
     list: () => ['drivers', 'list'],
-    enrollmentKey: (driverId) => ['drivers', driverId, 'enrollment-key'],
   },
   shuttles: {
     all: () => ['shuttles'],

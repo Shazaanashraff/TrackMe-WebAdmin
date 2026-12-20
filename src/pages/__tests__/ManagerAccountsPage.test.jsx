@@ -11,19 +11,9 @@ vi.mock('@/hooks/use-drivers', () => ({
   useDeleteDriver: vi.fn(),
   useResetDriverPassword: vi.fn(),
   useDriverPassword: vi.fn(),
-  useDriverEnrollmentKey: vi.fn(),
-  useRotateDriverEnrollmentKey: vi.fn(),
-  useRevertDriverEnrollmentKey: vi.fn(),
 }));
 vi.mock('@/hooks/use-shuttles', () => ({
   useManagerShuttles: vi.fn(() => ({ data: { data: [] }, isLoading: false })),
-}));
-
-// The directory reads the fleet snapshot for its Location column, but never
-// opens a socket: only the tracking page follows a vehicle.
-vi.mock('@/hooks/use-tracking', async (importOriginal) => ({
-  ...(await importOriginal()),
-  useManagerFleetLive: vi.fn(),
 }));
 
 const navigate = vi.hoisted(() => vi.fn());
@@ -34,15 +24,11 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 
 vi.mock('sonner', () => ({ toast: vi.fn() }));
 
-// The new driver's vehicle is picked from the fleet.
-vi.mock('@/hooks/use-vehicles', () => ({ useManagerVehicles: vi.fn() }));
 
 vi.mock('@/hooks/use-online-status', () => ({ useOnlineStatus: vi.fn(() => true) }));
 
 import { toast } from 'sonner';
-import { useManagerFleetLive } from '@/hooks/use-tracking';
 import { useOnlineStatus } from '@/hooks/use-online-status';
-import { useManagerVehicles } from '@/hooks/use-vehicles';
 
 import {
   useManagerDrivers,
@@ -51,27 +37,7 @@ import {
   useDeleteDriver,
   useResetDriverPassword,
   useDriverPassword,
-  useDriverEnrollmentKey,
-  useRotateDriverEnrollmentKey,
-  useRevertDriverEnrollmentKey,
 } from '@/hooks/use-drivers';
-
-// As GET /api/manager/vehicles returns them: organization and driver populated.
-const FLEET = [
-  {
-    vehicleId: 'VEH-CAB1234-AAAA', numberPlate: 'CAB-1234', vehicleName: 'CAB-1234',
-    organization: null, driverId: null,
-  },
-  {
-    vehicleId: 'BUS-1', numberPlate: 'AB-1234', vehicleName: 'Shuttle 1',
-    organization: { _id: 'org-1', name: 'Royal College', serviceType: 'SCHOOL' },
-    driverId: { _id: 'driver-1', name: 'Kamal Perera' },
-  },
-  {
-    vehicleId: 'BUS-2', numberPlate: 'AB-5678', vehicleName: 'Shuttle 2',
-    organization: null, driverId: null,
-  },
-];
 
 const DRIVERS = [
   {
@@ -103,57 +69,22 @@ function makeMutation(overrides = {}) {
   return { mutateAsync: vi.fn().mockResolvedValue({}), isPending: false, ...overrides };
 }
 
-// useDriverEnrollmentKey is now a query (per row, enabled on "Show key"), not a
-// shared mutation. Default: nothing cached, so every row shows "Show key".
-function makeKeyQuery(overrides = {}) {
-  return { data: undefined, isError: false, isFetching: false, error: null, refetch: vi.fn(), ...overrides };
-}
-const keyQueryWith = (enrollmentKey, canRevert = true) =>
-  makeKeyQuery({ data: { success: true, data: { enrollmentKey, canRevert } } });
-
-// One record per fleet vehicle, exactly as GET /api/manager/vehicles/live
-// returns it: the driver is named on the record, which is how a row finds its
-// own position.
-const liveRecord = (overrides = {}) => ({
-  vehicleId: 'BUS-1',
-  live: true,
-  location: { lat: 6.9271, lng: 79.8612, receivedAt: new Date().toISOString() },
-  vehicle: { vehicleId: 'BUS-1', numberPlate: 'AB-1234' },
-  driver: { _id: 'driver-1', name: 'Kamal Perera' },
-  ...overrides,
-});
-
 function defaultHooks({
   drivers = DRIVERS,
-  vehicles = FLEET,
-  fleet = [],
   online = true,
   createMut,
   updateMut,
   viewPwMut,
-  keyQuery,
-  rotateMut,
-  revertMut,
 } = {}) {
   useManagerDrivers.mockReturnValue({
     data: { data: drivers }, isLoading: false, error: null, refetch: vi.fn(),
   });
-  useManagerVehicles.mockReturnValue({ data: { data: vehicles }, isLoading: false });
-  useManagerFleetLive.mockReturnValue({ data: { data: fleet }, isLoading: false, error: null });
   useOnlineStatus.mockReturnValue(online);
   useCreateDriver.mockReturnValue(createMut || makeMutation());
   useUpdateDriver.mockReturnValue(updateMut || makeMutation());
   useDeleteDriver.mockReturnValue(makeMutation());
   useResetDriverPassword.mockReturnValue(makeMutation());
   useDriverPassword.mockReturnValue(viewPwMut || makeMutation());
-  // keyQuery may be a single object (same for every row) or a (driverId) => object.
-  if (typeof keyQuery === 'function') {
-    useDriverEnrollmentKey.mockImplementation((driverId) => keyQuery(driverId));
-  } else {
-    useDriverEnrollmentKey.mockReturnValue(keyQuery || makeKeyQuery());
-  }
-  useRotateDriverEnrollmentKey.mockReturnValue(rotateMut || makeMutation());
-  useRevertDriverEnrollmentKey.mockReturnValue(revertMut || makeMutation());
 }
 
 function setup(opts) {
@@ -168,11 +99,11 @@ const openForm = async (user) => user.click(screen.getByRole('button', { name: /
 describe('ManagerAccountsPage: driver directory', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
-  it('shows the driver ID and organization for each driver', () => {
+  it('shows driver IDs and distinguishes legacy assignments', () => {
     setup();
 
     expect(screen.getByText('DRV-4K7P-9XQ2')).toBeInTheDocument();
-    expect(screen.getByText('Royal College')).toBeInTheDocument();
+    expect(screen.getAllByText('Migration required').length).toBeGreaterThan(0);
   });
 
   it('keeps the directory to the columns a manager scans, with no stat cards or card heading', () => {
@@ -189,9 +120,7 @@ describe('ManagerAccountsPage: driver directory', () => {
     setup({ drivers: [DRIVERS[1]] });
 
     expect(screen.getByText('DRV-8H2N-5TRW')).toBeInTheDocument();
-    // Organization is empty for this driver. Written out as words: the UI
-    // carries no em dashes.
-    expect(screen.getAllByText('None').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Unassigned|Migration required/).length).toBeGreaterThan(0);
   });
 
   it('identifies the vehicle by its plate alone, not its internal ID', () => {
@@ -211,220 +140,17 @@ describe('ManagerAccountsPage: driver directory', () => {
   it('names the empty vehicle cell rather than leaving it blank', () => {
     setup({ drivers: [{ ...DRIVERS[0], vehicle: null }] });
 
-    expect(screen.getByText('Unassigned')).toBeInTheDocument();
+    expect(screen.getAllByText('Unassigned')).toHaveLength(2);
   });
 });
 
-describe('ManagerAccountsPage: location column', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
-
-  const trackButton = (name = 'Kamal Perera') =>
-    screen.queryByRole('button', { name: `Track ${name} on the live map` });
-
-  it('marks a broadcasting driver live and opens their vehicle on the map', async () => {
-    const { user } = setup({ drivers: [DRIVERS[0]], fleet: [liveRecord()] });
-
-    expect(screen.getByText('Live')).toBeInTheDocument();
-    await user.click(trackButton());
-
-    // The map is addressed by vehicle, since that is what the tracking page
-    // and the socket subscribe to.
-    expect(navigate).toHaveBeenCalledWith('/manager/tracking?vehicle=BUS-1');
-  });
-
-  // live:true with an old fix is the backend's sweeper lagging, not a
-  // position worth trusting silently — but it is still worth opening.
-  it('marks a driver stale when the last fix is older than the stale window', async () => {
-    const stale = new Date(Date.now() - 5 * 60_000).toISOString();
-    const { user } = setup({
-      drivers: [DRIVERS[0]],
-      fleet: [liveRecord({ location: { lat: 6.9, lng: 79.8, receivedAt: stale } })],
-    });
-
-    expect(screen.getByText('Stale')).toBeInTheDocument();
-    await user.click(trackButton());
-    expect(navigate).toHaveBeenCalledWith('/manager/tracking?vehicle=BUS-1');
-  });
-
-  it('offers no map link for a driver who is not broadcasting', () => {
-    setup({ drivers: [DRIVERS[0]], fleet: [liveRecord({ live: false, location: null })] });
-
-    expect(screen.getByText('Offline')).toBeInTheDocument();
-    expect(trackButton()).not.toBeInTheDocument();
-  });
-
-  it('treats a driver missing from the fleet snapshot as offline', () => {
-    setup({ drivers: [DRIVERS[0]], fleet: [] });
-
-    expect(screen.getByText('Offline')).toBeInTheDocument();
-    expect(trackButton()).not.toBeInTheDocument();
-  });
-
-  it('says there is nothing to track when the driver has no vehicle', () => {
-    setup({ drivers: [DRIVERS[1]], fleet: [] });
-
-    expect(screen.getByText('No vehicle')).toBeInTheDocument();
-    expect(trackButton('Sunil Silva')).not.toBeInTheDocument();
+describe('ManagerAccountsPage: shuttle responsibilities', () => {
+  it('keeps key controls and inline passwords out of the directory', () => {
+    setup();
+    expect(screen.queryByText(/service key|show key|show password/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Service')).toBeInTheDocument();
   });
 });
-
-describe('ManagerAccountsPage: enrollment key rotation', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
-
-  const openRowMenu = (user, name = 'Kamal Perera') =>
-    user.click(screen.getByRole('button', { name: `Actions for ${name}` }));
-
-  const rotated = (canRevert = true) => makeMutation({
-    mutateAsync: vi.fn().mockResolvedValue({ data: { enrollmentKey: 'TMD-NEW-KEY-0001', canRevert } }),
-  });
-
-  it('warns before rotating instead of rotating on the click itself', async () => {
-    const rotateMut = rotated();
-    const { user } = setup({ rotateMut });
-
-    await openRowMenu(user);
-    await user.click(await screen.findByRole('menuitem', { name: /replace enrollment key/i }));
-
-    // The menu click opens the warning; nothing has been rotated yet.
-    expect(rotateMut.mutateAsync).not.toHaveBeenCalled();
-    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
-  });
-
-  it('says what rotating will do to the key already handed out', async () => {
-    const { user } = setup({ rotateMut: rotated() });
-
-    await openRowMenu(user);
-    await user.click(await screen.findByRole('menuitem', { name: /replace enrollment key/i }));
-
-    const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText(/stops working straight away/i)).toBeInTheDocument();
-    expect(within(dialog).getByText(/undo this once/i)).toBeInTheDocument();
-  });
-
-  it('rotates nothing when the manager backs out', async () => {
-    const rotateMut = rotated();
-    const { user } = setup({ rotateMut });
-
-    await openRowMenu(user);
-    await user.click(await screen.findByRole('menuitem', { name: /replace enrollment key/i }));
-    await user.click(await screen.findByRole('button', { name: /cancel/i }));
-
-    expect(rotateMut.mutateAsync).not.toHaveBeenCalled();
-  });
-
-  it('rotates once the warning is confirmed', async () => {
-    const rotateMut = rotated();
-    const { user } = setup({ rotateMut });
-
-    await openRowMenu(user);
-    await user.click(await screen.findByRole('menuitem', { name: /replace enrollment key/i }));
-    await user.click(await screen.findByRole('button', { name: /replace key/i }));
-
-    expect(rotateMut.mutateAsync).toHaveBeenCalledWith({ driverId: 'driver-1' });
-  });
-
-  it('offers the undo only after a rotation has happened', async () => {
-    const { user } = setup({ rotateMut: rotated() });
-
-    await openRowMenu(user);
-    expect(screen.queryByRole('menuitem', { name: /restore previous key/i })).not.toBeInTheDocument();
-
-    await user.click(await screen.findByRole('menuitem', { name: /replace enrollment key/i }));
-    await user.click(await screen.findByRole('button', { name: /replace key/i }));
-
-    await openRowMenu(user);
-    expect(await screen.findByRole('menuitem', { name: /restore previous key/i })).toBeInTheDocument();
-  });
-
-  it('restores the previous key through the undo, then withdraws the offer', async () => {
-    const revertMut = makeMutation({
-      mutateAsync: vi.fn().mockResolvedValue({ data: { enrollmentKey: 'TMD-OLD-KEY-0001', canRevert: false } }),
-    });
-    const { user } = setup({ rotateMut: rotated(), revertMut });
-
-    await openRowMenu(user);
-    await user.click(await screen.findByRole('menuitem', { name: /replace enrollment key/i }));
-    await user.click(await screen.findByRole('button', { name: /replace key/i }));
-
-    await openRowMenu(user);
-    await user.click(await screen.findByRole('menuitem', { name: /restore previous key/i }));
-
-    expect(revertMut.mutateAsync).toHaveBeenCalledWith({ driverId: 'driver-1' });
-
-    // Spent: the server allows one undo per rotation, so the option goes away.
-    await openRowMenu(user);
-    expect(screen.queryByRole('menuitem', { name: /restore previous key/i })).not.toBeInTheDocument();
-  });
-
-  it('offers the undo once a revealed key reports a rotation is still recoverable', async () => {
-    // A reveal (from cache, after a page refresh) is how the option comes back.
-    const { user } = setup({ keyQuery: keyQueryWith('TMD-CUR-KEY-0001', true) });
-
-    await user.click(screen.getAllByRole('button', { name: /show key/i })[0]);
-    expect(await screen.findByText('TMD-CUR-KEY-0001')).toBeInTheDocument();
-
-    await openRowMenu(user);
-    expect(await screen.findByRole('menuitem', { name: /restore previous key/i })).toBeInTheDocument();
-  });
-
-  it('reveals each row independently — one row\'s key does not open another\'s (issue #68)', async () => {
-    // Each row now has its own useDriverEnrollmentKey query + a page-held `shown`
-    // flag, so the shared-mutation variable race the issue described can't
-    // happen. Per-driver cached keys prove the rows stay independent.
-    const { user } = setup({
-      keyQuery: (driverId) => keyQueryWith(`TMD-KEY-${driverId}`, true),
-    });
-
-    const showButtons = screen.getAllByRole('button', { name: /show key/i });
-    expect(showButtons).toHaveLength(1); // The second driver is unassigned.
-
-    await user.click(showButtons[0]);
-    expect(await screen.findByText('TMD-KEY-driver-1')).toBeInTheDocument();
-    // An unassigned driver has no usable passenger key to share.
-    expect(screen.getByText('Assign to shuttle first')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /show key/i })).not.toBeInTheDocument();
-    expect(screen.queryByText('TMD-KEY-driver-2')).not.toBeInTheDocument();
-    expect(screen.getByText('TMD-KEY-driver-1')).toBeInTheDocument();
-  });
-
-  it('shows a Loading… label while a row\'s key query is fetching', async () => {
-    const { user } = setup({ keyQuery: makeKeyQuery({ isFetching: true }) });
-    await user.click(screen.getAllByRole('button', { name: /show key/i })[0]);
-    expect(await screen.findByText('Loading…')).toBeInTheDocument();
-  });
-});
-
-describe('ManagerAccountsPage: enrollment key offline (Offline & Caching Audit, chunk 2)', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
-
-  it('disables "Show key" offline when the key is not already cached', () => {
-    setup({ online: false });
-    const btn = screen.getAllByRole('button', { name: /show key/i })[0];
-    expect(btn).toBeDisabled();
-    expect(btn).toHaveAttribute('title', "Reconnect to open a key you haven't viewed yet");
-  });
-
-  it('opens a key cached from an earlier reveal even while offline', async () => {
-    const { user } = setup({ online: false, keyQuery: keyQueryWith('TMD-CACHED-0001') });
-    const btn = screen.getAllByRole('button', { name: /show key/i })[0];
-    expect(btn).toBeEnabled();
-    await user.click(btn);
-    expect(await screen.findByText('TMD-CACHED-0001')).toBeInTheDocument();
-  });
-
-  it('re-hiding a cached key keeps it re-openable offline', async () => {
-    const { user } = setup({ online: false, keyQuery: keyQueryWith('TMD-CACHED-0002') });
-    await user.click(screen.getAllByRole('button', { name: /show key/i })[0]);
-    expect(await screen.findByText('TMD-CACHED-0002')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /hide/i }));
-    expect(screen.queryByText('TMD-CACHED-0002')).not.toBeInTheDocument();
-
-    await user.click(screen.getAllByRole('button', { name: /show key/i })[0]);
-    expect(await screen.findByText('TMD-CACHED-0002')).toBeInTheDocument();
-  });
-});
-
 describe('ManagerAccountsPage: disable driver confirmation (issue #50)', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
@@ -493,12 +219,12 @@ describe('ManagerAccountsPage: unassigned driver onboarding', () => {
     const { user } = setup({ createMut });
     await openForm(user);
     expect(screen.queryByRole('combobox', { name: /^Vehicle$/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /shuttles page/i })).toHaveAttribute('href', '/manager/shuttles');
+    expect(screen.getByRole('link', { name: /vehicles page/i })).toHaveAttribute('href', '/manager/vehicles');
     await user.type(screen.getByLabelText(/Full name/i), 'Nimal');
     await user.type(screen.getByLabelText(/^Password$/i), 'DriverPass1!');
     await user.click(screen.getByRole('button', { name: /create driver/i }));
     expect(createMut.mutateAsync).toHaveBeenCalledWith({
-      name: 'Nimal', password: 'DriverPass1!', isPrivate: false,
+      name: 'Nimal', password: 'DriverPass1!',
     });
     expect(await screen.findByText('DRV-1111-2222')).toBeInTheDocument();
   });
@@ -506,7 +232,7 @@ describe('ManagerAccountsPage: unassigned driver onboarding', () => {
   it('leaves passenger enrollment policy on the shuttle', async () => {
     const { user } = setup();
     await openForm(user);
-    expect(screen.getByText(/choose the passenger enrollment policy/i)).toBeInTheDocument();
+    expect(screen.getByText(/set passenger enrollment/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/private driver/i)).not.toBeInTheDocument();
   });
 
@@ -526,10 +252,6 @@ describe('ManagerAccountsPage: unassigned driver onboarding', () => {
     expect(createMut.mutateAsync).not.toHaveBeenCalled();
   });
 
-  it('keeps legacy private driver status visible in the directory', () => {
-    setup({ drivers: [{ ...DRIVERS[0], isPrivate: true }, DRIVERS[1]] });
-    expect(screen.getAllByText('Approval')).toHaveLength(1);
-  });
 });
 
 describe('ManagerAccountsPage: viewing a driver password', () => {
@@ -613,110 +335,6 @@ describe('ManagerAccountsPage: viewing a driver password', () => {
   });
 });
 
-describe('ManagerAccountsPage: password column in the directory', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
-
-  const viewing = (password = 'DriverPass1!') => makeMutation({
-    mutateAsync: vi.fn().mockResolvedValue({ data: { password } }),
-  });
-
-  it('offers Show password on every row and fetches nothing up front', () => {
-    const viewPwMut = viewing();
-    setup({ viewPwMut });
-
-    expect(screen.getByRole('button', { name: 'Show password for Kamal Perera' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /show password for/i })).toHaveLength(DRIVERS.length);
-    expect(viewPwMut.mutateAsync).not.toHaveBeenCalled();
-  });
-
-  it('reveals one driver password in the row, leaving the others hidden', async () => {
-    const viewPwMut = viewing('Secret123!');
-    const { user } = setup({ viewPwMut });
-
-    await user.click(screen.getByRole('button', { name: 'Show password for Kamal Perera' }));
-
-    expect(viewPwMut.mutateAsync).toHaveBeenCalledWith({ driverId: 'driver-1' });
-    expect(await screen.findByTestId('driver-password-driver-1')).toHaveTextContent('Secret123!');
-    expect(screen.queryByTestId('driver-password-driver-2')).not.toBeInTheDocument();
-    expect(viewPwMut.mutateAsync).toHaveBeenCalledTimes(1);
-  });
-
-  it('puts the password away again on Hide', async () => {
-    const { user } = setup({ viewPwMut: viewing() });
-    await user.click(screen.getByRole('button', { name: 'Show password for Kamal Perera' }));
-    await screen.findByTestId('driver-password-driver-1');
-
-    await user.click(screen.getByRole('button', { name: 'Hide' }));
-
-    expect(screen.queryByTestId('driver-password-driver-1')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show password for Kamal Perera' })).toBeInTheDocument();
-  });
-
-  it('explains a driver with no stored password and keeps the cell hidden', async () => {
-    const viewPwMut = makeMutation({
-      mutateAsync: vi.fn().mockRejectedValue({ code: 'PASSWORD_NOT_RECOVERABLE' }),
-    });
-    const { user } = setup({ viewPwMut });
-
-    await user.click(screen.getByRole('button', { name: 'Show password for Kamal Perera' }));
-
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/reset it to set a new one/i));
-    expect(screen.queryByTestId('driver-password-driver-1')).not.toBeInTheDocument();
-  });
-
-  it('is disabled offline, since a reveal needs the server', () => {
-    setup({ online: false });
-
-    expect(screen.getByRole('button', { name: 'Show password for Kamal Perera' })).toBeDisabled();
-  });
-});
-
-// How many people ride with each driver, and the way through to who they are.
-// A rider of a non-private driver enrols with no approval step, so this column
-// is the only place in the portal that ever counts them.
-describe('ManagerAccountsPage: riders column', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
-
-  const withRiders = (riders) => ({ ...DRIVERS[0], riders });
-
-  const ridersButton = (name = 'Kamal Perera', count = 3) =>
-    screen.queryByRole('button', {
-      name: `See the ${count} rider${count === 1 ? '' : 's'} enrolled with ${name}`,
-    });
-
-  it('counts the enrolled riders and opens that driver\'s roster', async () => {
-    const { user } = setup({ drivers: [withRiders({ active: 3, pending: 0 })] });
-
-    await user.click(ridersButton());
-
-    expect(navigate).toHaveBeenCalledWith('/manager/requests?status=ACTIVE&driver=driver-1');
-  });
-
-  it('shows waiting requests alongside the enrolled count', () => {
-    setup({ drivers: [withRiders({ active: 3, pending: 2 })] });
-    expect(screen.getByText('2 pending')).toBeInTheDocument();
-  });
-
-  it('says None, and offers no link, when nobody has enrolled', () => {
-    setup({ drivers: [withRiders({ active: 0, pending: 0 })] });
-
-    expect(ridersButton('Kamal Perera', 0)).not.toBeInTheDocument();
-    expect(screen.getAllByText('None').length).toBeGreaterThan(0);
-  });
-
-  it('treats a driver with no riders field as having none', () => {
-    setup({ drivers: [DRIVERS[0]] });
-    expect(screen.getAllByText('None').length).toBeGreaterThan(0);
-  });
-
-  it('names one rider in the singular', () => {
-    setup({ drivers: [withRiders({ active: 1, pending: 0 })] });
-    expect(ridersButton('Kamal Perera', 1)).toBeInTheDocument();
-  });
-});
-
-// A driver's organization is a copy of their vehicle's (backend
-// src/utils/vehicleOrganization.js), so the edit dialog shows it and sends none.
 describe('ManagerAccountsPage: editing a driver', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 

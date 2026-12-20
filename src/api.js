@@ -462,8 +462,8 @@ export const adminApi = {
   getManagerDrivers: () => request('/api/manager/drivers'),
 
   getManagerShuttles: () => request('/api/manager/shuttles'),
-  createManagerShuttle: (payload) => request('/api/manager/shuttles', {
-    method: 'POST', body: JSON.stringify(payload),
+  pairVehicle: (vehicleId, payload) => request(`/api/manager/vehicles/${vehicleId}/assignment`, {
+    method: 'PUT', body: JSON.stringify(payload),
   }),
   updateManagerShuttle: (shuttleId, payload) => request(`/api/manager/shuttles/${shuttleId}`, {
     method: 'PATCH', body: JSON.stringify(payload),
@@ -507,19 +507,6 @@ export const adminApi = {
   // direct response to a manager asking for one specific driver.
   getManagerDriverPassword: (driverId) =>
     request(`/api/manager/drivers/${driverId}/password`),
-
-  getDriverEnrollmentKey: (driverId) =>
-    request(`/api/manager/drivers/${driverId}/enrollment-key`),
-
-  rotateDriverEnrollmentKey: (driverId) =>
-    request(`/api/manager/drivers/${driverId}/enrollment-key/rotate`, {
-      method: 'POST'
-    }),
-
-  revertDriverEnrollmentKey: (driverId) =>
-    request(`/api/manager/drivers/${driverId}/enrollment-key/revert`, {
-      method: 'POST'
-    }),
 
   // Passengers who redeemed a private driver's key wait here for a decision.
   // `status=ACTIVE` turns the same endpoint into the enrolled roster, and

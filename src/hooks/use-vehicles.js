@@ -46,7 +46,10 @@ export function useManagerRequests() {
 
 function useInvalidateVehicles() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: qk.vehicles.all() });
+  return () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: qk.vehicles.all() }),
+    queryClient.invalidateQueries({ queryKey: qk.shuttles.all() }),
+  ]);
 }
 
 export function useCreateManagerVehicle() {

@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, MoreHorizontal, Users, Lock, MapPin } from 'lucide-react';
+import { Plus, MoreHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/shared/page-header';
 import { DataTable } from '@/components/shared/data-table';
-import { LiveIndicator } from '@/components/shared/live-indicator';
 import { StaleChip } from '@/components/shared/stale-chip';
 import { FormDialog } from '@/components/shared/form-dialog';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
@@ -34,11 +33,7 @@ import {
   useDeleteDriver,
   useResetDriverPassword,
   useDriverPassword,
-  useDriverEnrollmentKey,
-  useRotateDriverEnrollmentKey,
-  useRevertDriverEnrollmentKey,
 } from '@/hooks/use-drivers';
-import { trackingState, useManagerFleetLive } from '@/hooks/use-tracking';
 import { useManagerShuttles } from '@/hooks/use-shuttles';
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -50,9 +45,6 @@ const EMPTY_FORM = {
   nicNumber: '',
   licenseCardNumber: '',
   password: '',
-  // Off by default: a driver is enrollable by anyone holding their key unless
-  // the manager deliberately puts them behind approval.
-  isPrivate: false,
 };
 
 // A new driver starts unassigned. Their sign-in ID is issued at creation.
@@ -85,7 +77,6 @@ function createPayload(form) {
     ...(form.nicNumber.trim() ? { nicNumber: form.nicNumber.trim() } : {}),
     ...(form.licenseCardNumber.trim()
       ? { licenseCardNumber: form.licenseCardNumber.trim() } : {}),
-    isPrivate: Boolean(form.isPrivate),
   };
 }
 
@@ -107,140 +98,18 @@ function driverStatus(driver) {
   return { variant: 'settled', label: 'Active' };
 }
 
-// The enrollment key is a credential, so it stays hidden until asked for. As its
-// own cell each row reads a `shown` flag held on the page (survives the cell
-// remounting when `columns` recomputes) over a shared cached query
-// (useDriverEnrollmentKey). Show / Hide flip the flag, the cached key value
-// survives both, and a key opened while online stays readable through a
-// disconnect. Offline, "Show key" only opens a key already in cache; one never
-// opened this session needs a connection (the key is never on disk).
-function EnrollmentKeyCell({ driver, shuttle, isOnline, shown, onToggle, onKeyState }) {
-  const keyQ = useDriverEnrollmentKey(driver._id, { enabled: shown });
-  const key = keyQ.data?.data?.enrollmentKey;
-  const canRevert = keyQ.data?.data?.canRevert;
-  const hasCachedKey = Boolean(key);
-
-  // Bubble canRevert up so the row's actions menu can show "Restore previous
-  // key". Depend on the primitive values, not keyQ.data's identity, so this
-  // never re-fires just because the query object was recreated.
-  useEffect(() => {
-    if (shown && key != null) onKeyState(driver._id, canRevert);
-  }, [shown, key, canRevert, driver._id, onKeyState]);
-
-  useEffect(() => {
-    if (keyQ.isError) toast(`Failed: ${keyQ.error?.message || 'Unknown error'}`);
-  }, [keyQ.isError, keyQ.error]);
-
-  // Privacy changes what the key does, so it is flagged on the key itself rather
-  // than as a column of its own.
-  const lock = (shuttle ? shuttle.enrollmentMode === 'APPROVAL' : driver.isPrivate) ? (
-    <Badge variant="warning" title="Private: redeeming this key needs your approval">
-      <Lock className="h-3 w-3" aria-hidden="true" />
-      Approval
-    </Badge>
-  ) : null;
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(key);
-      toast('Enrollment key copied');
-    } catch {
-      toast('Could not copy to clipboard');
-    }
-  };
-
-  if (!driver.vehicle && !shuttle) {
-    return <span className="text-muted-foreground">Assign to shuttle first</span>;
-  }
-
-  if (!shown || !key) {
-    const blockedOffline = !isOnline && !hasCachedKey;
-    const loading = shown && keyQ.isFetching && !key;
-    return (
-      <div className="flex items-center gap-1.5">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={loading || blockedOffline}
-          title={blockedOffline ? "Reconnect to open a key you haven't viewed yet" : undefined}
-          onClick={() => (shown && keyQ.isError ? keyQ.refetch() : onToggle(driver._id, true))}
-        >
-          {loading ? 'Loading…' : 'Show key'}
-        </Button>
-        {lock}
-      </div>
-    );
-  }
-
-  return (
-    // The row wraps so Copy and Hide drop to a second line at phone widths;
-    // the key itself never breaks (see below).
-    <div className="flex flex-wrap items-center gap-1.5">
-      {lock}
-      {/* The key is one token, and wrapping it mid-code makes it unreadable and
-          hard to transcribe over the phone. */}
-      <code className="whitespace-nowrap rounded bg-surface-muted px-1.5 py-0.5 text-xs">
-        {key}
-      </code>
-      <Button size="sm" variant="ghost" onClick={handleCopy}>Copy</Button>
-      <Button size="sm" variant="ghost" onClick={() => onToggle(driver._id, false)}>Hide</Button>
-    </div>
-  );
-}
-
-// The sign-in password sits behind the same Show / Hide as the enrollment key,
-// but it cannot be a cached query: every read is audit-logged server-side, so
-// each reveal is one deliberate request and the value lives only in page state
-// until Hide. Nothing is fetched while the directory renders.
-function PasswordCell({
-  driver, isOnline, password, loading, onShow, onHide, onCopy,
-}) {
-  if (password == null) {
-    return (
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={loading || !isOnline}
-        title={!isOnline ? 'Reconnect to view the password' : 'Viewing is recorded against your account'}
-        aria-label={`Show password for ${driver.name}`}
-        onClick={() => onShow(driver)}
-      >
-        {loading ? 'Loading…' : 'Show password'}
-      </Button>
-    );
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <code
-        data-testid={`driver-password-${driver._id}`}
-        className="break-all rounded bg-surface-muted px-1.5 py-0.5 text-xs sm:whitespace-nowrap sm:break-normal"
-      >
-        {password}
-      </code>
-      <Button size="sm" variant="ghost" onClick={() => onCopy(password)}>Copy</Button>
-      <Button size="sm" variant="ghost" onClick={() => onHide(driver._id)}>Hide</Button>
-    </div>
-  );
-}
-
 export function ManagerAccountsPage() {
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
   const driversQ = useManagerDrivers();
   const shuttlesQ = useManagerShuttles();
   const [assignmentFilter, setAssignmentFilter] = useState('ALL');
-  // Position is per vehicle, but a manager reads this page by driver, so the
-  // snapshot is keyed back to the driver the backend reports on each record.
-  const fleetQ = useManagerFleetLive();
   const [form, setForm] = useState(EMPTY_FORM);
   const createM = useCreateDriver();
   const updateM = useUpdateDriver();
   const deleteM = useDeleteDriver();
   const resetPwM = useResetDriverPassword();
   const viewPwM = useDriverPassword();
-  const rotateKeyM = useRotateDriverEnrollmentKey();
-  const revertKeyM = useRevertDriverEnrollmentKey();
 
   // Creating expands an inline onboarding card; editing still uses a dialog,
   // since an edit is a quick correction rather than a walk-through.
@@ -255,32 +124,8 @@ export function ManagerAccountsPage() {
   // Held in state only while the dialog is open, and dropped on close — the
   // password is never kept alongside the cached driver list.
   const [viewedPassword, setViewedPassword] = useState(null);
-  // driverId -> a password revealed in the directory itself. Same rule as the
-  // dialog: in-page state only, never beside the cached driver list.
-  const [revealedPasswords, setRevealedPasswords] = useState({});
-  const [loadingPasswordId, setLoadingPasswordId] = useState(null);
-  const [rotateTarget, setRotateTarget] = useState(null);
   const [disableTarget, setDisableTarget] = useState(null);
   const [newPassword, setNewPassword] = useState('');
-
-  // driverId -> the last replacement can still be undone. Populated from each
-  // row's <EnrollmentKeyCell> once its key query resolves, and from a
-  // rotate/revert here.
-  const [revertable, setRevertable] = useState({});
-  // driverId -> the key row is expanded. Held here, not in the cell, because
-  // `columns` recomputes (and react-table remounts the cell) whenever
-  // `revertable` changes. The key *value* still comes from the shared query
-  // cache, so a remount keeps it; only this expand flag needs to outlive one.
-  const [shownKeys, setShownKeys] = useState({});
-  const toggleKeyShown = useCallback((driverId, next) => {
-    setShownKeys((prev) => {
-      if (Boolean(prev[driverId]) === next) return prev;
-      const copy = { ...prev };
-      if (next) copy[driverId] = true;
-      else delete copy[driverId];
-      return copy;
-    });
-  }, []);
 
   const drivers = driversQ.data?.data || [];
   const assignedDriverIds = new Set([
@@ -292,14 +137,6 @@ export function ManagerAccountsPage() {
   const visibleDrivers = drivers.filter((d) => assignmentFilter === 'ALL'
     || (assignmentFilter === 'ASSIGNED' ? assignedDriverIds.has(String(d._id))
       : !assignedDriverIds.has(String(d._id))));
-
-  const liveByDriverId = useMemo(() => {
-    const byDriver = new Map();
-    (fleetQ.data?.data || []).forEach((record) => {
-      if (record.driver?._id) byDriver.set(String(record.driver._id), record);
-    });
-    return byDriver;
-  }, [fleetQ.data]);
 
   const setField = (field) => (event) =>
     setForm((prev) => ({ ...prev, [field]: event.target.value }));
@@ -328,7 +165,6 @@ export function ManagerAccountsPage() {
       phoneNumber: driver.phoneNumber || '',
       nicNumber: driver.nicNumber || '',
       licenseCardNumber: driver.licenseCardNumber || '',
-      isPrivate: Boolean(driver.isPrivate),
     });
     setServerError(null);
     setDialogOpen(true);
@@ -353,27 +189,20 @@ export function ManagerAccountsPage() {
             phoneNumber: form.phoneNumber,
             nicNumber: form.nicNumber,
             licenseCardNumber: form.licenseCardNumber,
-            isPrivate: Boolean(form.isPrivate),
           },
         });
         toast('Driver updated successfully');
         setDialogOpen(false);
       } else {
         const result = await createM.mutateAsync(createPayload(form));
-        // The new key is surfaced in the lastCreated card below so the manager
-        // can hand it over straight away; the directory row shows it on demand
-        // like every other row (its "Show key" opens instantly once online).
         setLastCreated({
           name: result?.data?.name || form.name,
           email: result?.data?.email || '',
           driverCode: result?.data?.driverCode || null,
           vehicle: result?.data?.vehicle || null,
-          enrollmentKey: result?.enrollmentKey || null,
         });
         setOnboarding(false);
         setForm(EMPTY_FORM);
-        // The server says when the vehicle came off another driver, which is
-        // worth repeating verbatim.
         toast(result?.message || 'Driver created');
       }
     } catch (err) {
@@ -393,10 +222,6 @@ export function ManagerAccountsPage() {
     }
   };
 
-  // Enabling a driver back is low-stakes and reversible with one more click,
-  // so it fires immediately. Disabling revokes their ability to sign in and
-  // drive right away, which is destructive enough to ask first — consistent
-  // with the confirmation already required to replace an enrollment key.
   const handleConfirmDisable = async () => {
     if (!disableTarget) return;
     const driver = disableTarget;
@@ -404,55 +229,6 @@ export function ManagerAccountsPage() {
     await handleToggleActive(driver);
   };
 
-  // The server decides whether an undo is still available, so the option
-  // survives a refresh instead of living only in this tab's memory. Stable
-  // identity — <EnrollmentKeyCell> lists it in an effect dependency.
-  const rememberRevertable = useCallback(
-    (driverId, canRevert) =>
-      setRevertable((prev) =>
-        prev[driverId] === Boolean(canRevert)
-          ? prev
-          : { ...prev, [driverId]: Boolean(canRevert) },
-      ),
-    [],
-  );
-
-  const handleConfirmRotateKey = async () => {
-    if (!rotateTarget) return;
-    const driver = rotateTarget;
-    try {
-      const result = await rotateKeyM.mutateAsync({ driverId: driver._id });
-      // The hook's onSuccess writes the new key into the reveal query's cache;
-      // here we just carry the undo point.
-      rememberRevertable(driver._id, result?.data?.canRevert ?? true);
-      setRotateTarget(null);
-      // Offered right here as well as in the row menu, because the moment a
-      // manager realises they rotated the wrong driver is this one.
-      toast('Enrollment key replaced. The old key no longer works.', {
-        action: { label: 'Undo', onClick: () => handleRevertKey(driver) },
-      });
-    } catch (err) {
-      setRotateTarget(null);
-      toast(`Failed: ${err?.message || 'Unknown error'}`);
-    }
-  };
-
-  const handleRevertKey = async (driver) => {
-    try {
-      await revertKeyM.mutateAsync({ driverId: driver._id });
-      // The hook's onSuccess writes the restored key into the reveal query's cache.
-      rememberRevertable(driver._id, false);
-      toast('Previous enrollment key restored. The replacement no longer works.');
-    } catch (err) {
-      // A 409 means the undo was already spent — say that rather than "failed".
-      rememberRevertable(driver._id, false);
-      toast(err?.message || 'Could not restore the previous enrollment key');
-    }
-  };
-
-  // One audited read, shared by the row menu's dialog and the directory's
-  // Show password. Resolves to the password, or null once the refusal has been
-  // explained to the manager.
   const loadPassword = async (driver) => {
     try {
       const res = await viewPwM.mutateAsync({ driverId: driver._id });
@@ -476,21 +252,6 @@ export function ManagerAccountsPage() {
     if (password != null) setViewedPassword({ driver, password });
   };
 
-  const handleShowPassword = async (driver) => {
-    setLoadingPasswordId(driver._id);
-    const password = await loadPassword(driver);
-    setLoadingPasswordId(null);
-    if (password != null) setRevealedPasswords((prev) => ({ ...prev, [driver._id]: password }));
-  };
-
-  const handleHidePassword = useCallback((driverId) => {
-    setRevealedPasswords((prev) => {
-      const copy = { ...prev };
-      delete copy[driverId];
-      return copy;
-    });
-  }, []);
-
   const copyPassword = async (password) => {
     try {
       await navigator.clipboard.writeText(password);
@@ -510,8 +271,6 @@ export function ManagerAccountsPage() {
     }
     try {
       await resetPwM.mutateAsync({ driverId: resetTarget._id, password: newPassword });
-      // A revealed password is now the old one; drop it rather than show it stale.
-      handleHidePassword(resetTarget._id);
       setResetTarget(null);
       setNewPassword('');
       toast('Password updated successfully');
@@ -534,87 +293,15 @@ export function ManagerAccountsPage() {
     }
   };
 
-  // The riders, location and actions cells are shared verbatim between the
-  // desktop table and the below-md card list, so they take a driver rather
-  // than a TanStack cell context and both call sites use the same code.
-  const renderRidersCell = (driver) => {
-    const active = driver.riders?.active || 0;
-    const pending = driver.riders?.pending || 0;
-
-    // Nobody enrolled is not a destination: the roster would open empty, so
-    // the cell says so rather than offering a click that shows nothing.
-    if (!active && !pending) return <span className="text-muted-foreground">None</span>;
-
-    return (
-      <div className="flex items-center gap-2">
-        {active > 0 && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="gap-1.5 px-2 tabular-nums"
-            aria-label={`See the ${active} rider${active === 1 ? '' : 's'} enrolled with ${driver.name}`}
-            title={`See who rides with ${driver.name}`}
-            onClick={() => navigate(
-              `/manager/requests?status=ACTIVE&driver=${encodeURIComponent(driver._id)}`,
-            )}
-          >
-            <Users className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            {active}
-          </Button>
-        )}
-        {pending > 0 && (
-          <Badge variant="outline" className="tabular-nums">{pending} pending</Badge>
-        )}
-      </div>
-    );
+  const needsMigration = (driver) => driver.vehicle && !shuttleByDriverId.has(String(driver._id));
+  const renderShuttle = (driver) => {
+    if (!shuttlesQ.data) return shuttlesQ.isError ? 'Unavailable' : 'Checking...';
+    if (needsMigration(driver)) return <Badge variant="warning">Migration required</Badge>;
+    const shuttle = shuttleByDriverId.get(String(driver._id));
+    return shuttle
+      ? <Link className="underline underline-offset-4" to={`/manager/vehicles?driver=${driver._id}`}>{shuttle.name}</Link>
+      : <span className="text-muted-foreground">Unassigned</span>;
   };
-
-  const renderLocationCell = (driver) => {
-    if (!driver.vehicle) {
-      return <span className="text-muted-foreground">No vehicle</span>;
-    }
-
-    const record = liveByDriverId.get(String(driver._id));
-    const state = record ? trackingState(record) : 'offline';
-    // Offline is not a destination: there is no position to open, so the
-    // cell states it rather than offering a click that shows nothing.
-    if (state === 'offline') {
-      return (
-        <span title={fleetQ.isLoading ? 'Loading current positions…' : 'Not sharing a location right now'}>
-          <LiveIndicator state="offline" />
-        </span>
-      );
-    }
-
-    return (
-      <Button
-        size="sm"
-        variant="ghost"
-        className="gap-2 px-2"
-        aria-label={`Track ${driver.name} on the live map`}
-        title={`Track ${driver.name} on the live map`}
-        onClick={() => navigate(
-          `/manager/tracking?vehicle=${encodeURIComponent(record.vehicleId)}`,
-        )}
-      >
-        <LiveIndicator state={state} />
-        <MapPin className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-      </Button>
-    );
-  };
-
-  const renderPasswordCell = (driver) => (
-    <PasswordCell
-      driver={driver}
-      isOnline={isOnline}
-      password={revealedPasswords[driver._id]}
-      loading={loadingPasswordId === driver._id}
-      onShow={handleShowPassword}
-      onHide={handleHidePassword}
-      onCopy={copyPassword}
-    />
-  );
-
   const renderActionsCell = (driver) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -623,24 +310,13 @@ export function ManagerAccountsPage() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onSelect={() => navigate(`/manager/shuttles?driver=${encodeURIComponent(driver._id)}`)}>
-          {assignedDriverIds.has(String(driver._id)) ? 'Change shuttle assignment' : 'Assign to shuttle'}
+        <DropdownMenuItem disabled={!shuttlesQ.data || Boolean(needsMigration(driver))} onSelect={() => navigate(`/manager/vehicles?driver=${encodeURIComponent(driver._id)}`)}>
+          {assignedDriverIds.has(String(driver._id)) ? 'Change vehicle assignment' : 'Assign vehicle'}
         </DropdownMenuItem>
         {!isOnline && (
           <DropdownMenuItem disabled>Unavailable offline</DropdownMenuItem>
         )}
         <DropdownMenuItem disabled={!isOnline} onSelect={() => openEdit(driver)}>Edit driver</DropdownMenuItem>
-        {/* "Rotate" is our word, not the manager's. The label says what
-            happens to the key they hand out; the endpoint keeps the
-            rotate name. */}
-        <DropdownMenuItem disabled={!isOnline} onSelect={() => setRotateTarget(driver)}>
-          Replace enrollment key
-        </DropdownMenuItem>
-        {revertable[driver._id] && (
-          <DropdownMenuItem disabled={!isOnline} onSelect={() => handleRevertKey(driver)}>
-            Restore previous key
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem disabled={!isOnline} onSelect={() => handleViewPassword(driver)}>
           View password
         </DropdownMenuItem>
@@ -689,30 +365,10 @@ export function ManagerAccountsPage() {
       },
     },
     {
-      id: 'password',
-      header: 'Password',
-      accessorKey: '_id',
-      enableSorting: false,
-      cell: (info) => renderPasswordCell(info.row.original),
-    },
-    {
-      id: 'organization',
-      header: 'Organization',
-      accessorKey: 'organization',
-      enableSorting: false,
-      cell: (info) => {
-        const organization = info.getValue();
-        if (!organization) return <span className="text-muted-foreground">None</span>;
-        return (
-          <span>
-            {organization.name}
-            <span className="text-muted-foreground">
-              {' · '}
-              {categoryLabel(organization.serviceType)}
-            </span>
-          </span>
-        );
-      },
+      id: 'service',
+      header: 'Service',
+      accessorFn: (driver) => shuttleByDriverId.get(String(driver._id))?.name || '',
+      cell: ({ row }) => renderShuttle(row.original),
     },
     {
       id: 'vehicle',
@@ -730,42 +386,6 @@ export function ManagerAccountsPage() {
       },
     },
     {
-      // How many people ride with this driver, and the way in to see who. A
-      // rider who redeems a non-private driver's key enrols without any
-      // approval step, so this column is the only place they are ever counted.
-      id: 'riders',
-      header: 'Riders',
-      accessorKey: '_id',
-      enableSorting: false,
-      cell: (info) => renderRidersCell(info.row.original),
-    },
-    {
-      // Whether this driver is broadcasting right now, and a way straight to
-      // the map when they are. Kept apart from the Status column, which is
-      // about the account rather than the journey.
-      id: 'location',
-      header: 'Location',
-      accessorKey: '_id',
-      enableSorting: false,
-      cell: (info) => renderLocationCell(info.row.original),
-    },
-    {
-      id: 'enrollmentKey',
-      header: 'Service key',
-      accessorKey: '_id',
-      enableSorting: false,
-      cell: (info) => (
-        <EnrollmentKeyCell
-          driver={info.row.original}
-          shuttle={shuttleByDriverId.get(String(info.row.original._id))}
-          isOnline={isOnline}
-          shown={Boolean(shownKeys[info.row.original._id])}
-          onToggle={toggleKeyShown}
-          onKeyState={rememberRevertable}
-        />
-      ),
-    },
-    {
       id: 'status',
       header: 'Status',
       accessorKey: 'isActive',
@@ -781,18 +401,9 @@ export function ManagerAccountsPage() {
       enableSorting: false,
       cell: (info) => renderActionsCell(info.row.original),
     },
-    // The dep list is the set of *values* the three render helpers close over,
-    // which is what it was before they were extracted from these cells. The
-    // helpers themselves are new identities each render, so listing them would
-    // give TanStack a new `columns` array every time and cost it its internal
-    // state; the array must stay stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [revertable, shownKeys, toggleKeyShown, liveByDriverId, fleetQ.isLoading, navigate, isOnline, rememberRevertable, revealedPasswords, loadingPasswordId, shuttlesQ.data]);
+  ], [driversQ.data, navigate, isOnline, shuttlesQ.data, shuttlesQ.isError]);
 
-  // Below md the 11-column directory renders a card per row. Nothing is
-  // dropped: there is no row-detail view, and the edit dialog exposes only the
-  // editable subset (no enrollment key, rider count or live location), so a
-  // hidden field here would be unreachable rather than deferred.
   const renderMobileCard = (driver) => {
     const organization = driver.organization;
     const { variant, label } = driverStatus(driver);
@@ -842,40 +453,7 @@ export function ManagerAccountsPage() {
           {driver.email || 'None'}
         </p>
 
-        <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
-            Password
-          </p>
-          {renderPasswordCell(driver)}
-        </div>
-
-        {/* These two carried column headers in the table. Without them
-            "None / No vehicle" reads as a stray sentence, so the card
-            labels them. */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-          <span className="flex items-center gap-1.5">
-            <span className="text-muted-foreground">Riders</span>
-            {renderRidersCell(driver)}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="text-muted-foreground">Location</span>
-            {renderLocationCell(driver)}
-          </span>
-        </div>
-
-        <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
-            Service key
-          </p>
-          <EnrollmentKeyCell
-            driver={driver}
-            shuttle={shuttleByDriverId.get(String(driver._id))}
-            isOnline={isOnline}
-            shown={Boolean(shownKeys[driver._id])}
-            onToggle={toggleKeyShown}
-            onKeyState={rememberRevertable}
-          />
-        </div>
+            <div className="text-sm">Service: {renderShuttle(driver)}</div>
       </div>
     );
   };
@@ -1003,12 +581,12 @@ export function ManagerAccountsPage() {
                   </div>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  The driver starts unassigned. Assign them to a service on the{' '}
-                  <Link to="/manager/shuttles" className="font-medium text-primary underline-offset-4 hover:underline">
-                    Shuttles page
+                  The driver starts unassigned. Assign them on the{' '}
+                  <Link to="/manager/vehicles" className="font-medium text-primary underline-offset-4 hover:underline">
+                    Vehicles page
                   </Link>.
                 </p>
-                <p className="text-sm text-muted-foreground">Choose the passenger enrollment policy when creating the shuttle.</p>
+                <p className="text-sm text-muted-foreground">Set passenger enrollment when you assign a vehicle.</p>
                 {serverError && (
                   <Alert variant="destructive">
                     <AlertDescription>
@@ -1058,16 +636,6 @@ export function ManagerAccountsPage() {
               <div>
                 <p className="text-xs uppercase tracking-wider text-muted-foreground">Vehicle</p>
                 <p className="font-medium text-foreground">{lastCreated.vehicle.vehicleId}</p>
-              </div>
-            )}
-            {lastCreated.enrollmentKey && (
-              <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Passenger enrollment key
-                </p>
-                <code className="whitespace-nowrap text-sm font-medium">
-                  {lastCreated.enrollmentKey}
-                </code>
               </div>
             )}
             <Button
@@ -1203,36 +771,13 @@ export function ManagerAccountsPage() {
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => { if (!open && !deleteM.isPending) setDeleteTarget(null); }}
         title={`Retire ${deleteTarget?.name || 'this driver'}?`}
-        description="This revokes their sign-in while keeping trip and boarding history. Unassign them from their shuttle first."
+        description="This revokes their sign-in while keeping trip and boarding history. Unassign them from their vehicle first."
         confirmLabel="Retire Driver"
         destructive
         pending={deleteM.isPending}
         confirmDisabled={!isOnline}
         onConfirm={handleConfirmDelete}
       />
-
-      {/* Rotating used to be a single click in the row menu, which is far too
-          little friction for an action that invalidates a credential already in
-          passengers' hands. It now states the consequence up front. */}
-      <ConfirmDialog
-        open={Boolean(rotateTarget)}
-        onOpenChange={(open) => { if (!open && !rotateKeyM.isPending) setRotateTarget(null); }}
-        title={`Replace ${rotateTarget?.name || 'this driver'}'s enrollment key?`}
-        description="This gives the driver a brand new key and immediately stops the current one working."
-        confirmLabel="Replace Key"
-        destructive
-        pending={rotateKeyM.isPending}
-        confirmDisabled={!isOnline}
-        onConfirm={handleConfirmRotateKey}
-      >
-        <ul className="space-y-1.5 rounded-lg border border-border bg-surface-muted p-3 text-sm text-foreground">
-          <li>The key you have already handed out stops working straight away.</li>
-          <li>Anyone still to enrol will need the new key from you instead.</li>
-          <li className="text-muted-foreground">
-            You can undo this once, straight afterwards, to put the old key back.
-          </li>
-        </ul>
-      </ConfirmDialog>
 
       <ConfirmDialog
         open={Boolean(disableTarget)}

@@ -34,7 +34,10 @@ export function useCreateOrganization() {
 
 function useInvalidateDrivers() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: qk.drivers.all() });
+  return () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: qk.drivers.all() }),
+    queryClient.invalidateQueries({ queryKey: qk.shuttles.all() }),
+  ]);
 }
 
 export function useCreateDriver() {
@@ -83,49 +86,5 @@ export function useResetDriverPassword() {
 export function useDriverPassword() {
   return useMutation({
     mutationFn: ({ driverId }) => adminApi.getManagerDriverPassword(driverId),
-  });
-}
-
-// The enrollment key is a credential, fetched only when the manager clicks
-// "Show key" (`enabled` flips true then). Unlike the password read, this GET is
-// NOT audit-logged server-side, so it can safely be a cached query — which is
-// what lets a key the manager already opened stay readable through a brief
-// disconnect. It is still kept off disk: src/lib/queryClient.js's
-// `isCredentialQueryKey` excludes this key from the localStorage persister, so
-// a plaintext key is never written to storage.
-export function useDriverEnrollmentKey(driverId, { enabled = false } = {}) {
-  return useQuery({
-    queryKey: qk.drivers.enrollmentKey(driverId),
-    queryFn: () => adminApi.getDriverEnrollmentKey(driverId),
-    enabled: enabled && Boolean(driverId),
-    // The key only changes via an explicit rotate/revert on this same page, and
-    // those write the new value straight into this cache entry (below). Nothing
-    // else moves it, so there is no reason to background-refetch a credential.
-    staleTime: Infinity,
-    // Let a revealed key fall out of memory within a shift rather than lingering
-    // for the app-wide 24h gcTime default.
-    gcTime: 15 * 60 * 1000,
-    retry: 0,
-  });
-}
-
-// Rotate / revert stay mutations — real POSTs with server-side effects — but on
-// success they push the new key straight into the reveal query's cache, so the
-// row updates without a refetch and a later offline read gets the current key.
-export function useRotateDriverEnrollmentKey() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ driverId }) => adminApi.rotateDriverEnrollmentKey(driverId),
-    onSuccess: (res, { driverId }) =>
-      queryClient.setQueryData(qk.drivers.enrollmentKey(driverId), res),
-  });
-}
-
-export function useRevertDriverEnrollmentKey() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ driverId }) => adminApi.revertDriverEnrollmentKey(driverId),
-    onSuccess: (res, { driverId }) =>
-      queryClient.setQueryData(qk.drivers.enrollmentKey(driverId), res),
   });
 }

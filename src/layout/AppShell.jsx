@@ -33,7 +33,6 @@ export const SUPER_ADMIN_NAV = [
 export const MANAGER_NAV = [
   { label: 'Overview', path: '/manager/dashboard', icon: LayoutDashboard },
   { label: 'Vehicles', path: '/manager/vehicles', icon: VehicleIcon },
-  { label: 'Shuttles', path: '/manager/shuttles', icon: RouteIcon },
   { label: 'Custom routes', path: '/manager/custom-routes', icon: Waypoints },
   { label: 'Live tracking', path: '/manager/tracking', icon: MapPin },
   { label: 'Drivers', path: '/manager/accounts', icon: UserCog },

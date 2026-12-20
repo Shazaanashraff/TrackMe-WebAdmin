@@ -8,17 +8,13 @@ export function useManagerShuttles() {
 
 function useRefreshAssignments() {
   const client = useQueryClient();
-  return () => {
-    client.invalidateQueries({ queryKey: qk.shuttles.all() });
-    client.invalidateQueries({ queryKey: qk.vehicles.all() });
-    client.invalidateQueries({ queryKey: qk.drivers.all() });
-    client.invalidateQueries({ queryKey: qk.enrollmentRequests.all() });
-  };
-}
-
-export function useCreateShuttle() {
-  const refresh = useRefreshAssignments();
-  return useMutation({ mutationFn: adminApi.createManagerShuttle, onSuccess: refresh });
+  return () => Promise.all([
+    client.invalidateQueries({ queryKey: qk.shuttles.all() }),
+    client.invalidateQueries({ queryKey: qk.vehicles.all() }),
+    client.invalidateQueries({ queryKey: qk.drivers.all() }),
+    client.invalidateQueries({ queryKey: qk.enrollmentRequests.all() }),
+    client.invalidateQueries({ queryKey: qk.dashboard.manager() }),
+  ]);
 }
 
 export function useUpdateShuttle() {
@@ -32,7 +28,9 @@ export function useUpdateShuttle() {
 export function useAssignShuttle() {
   const refresh = useRefreshAssignments();
   return useMutation({
-    mutationFn: ({ shuttleId, payload }) => adminApi.updateShuttleAssignment(shuttleId, payload),
+    mutationFn: ({ shuttleId, payload }) => shuttleId
+      ? adminApi.updateShuttleAssignment(shuttleId, payload)
+      : adminApi.pairVehicle(payload.vehicleId, payload),
     onSuccess: refresh,
   });
 }
@@ -48,7 +46,7 @@ export function useShuttleEnrollmentKey(shuttleId, enabled) {
 export function useRotateShuttleKey() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: adminApi.rotateShuttleEnrollmentKey,
+    mutationFn: (id) => adminApi.rotateShuttleEnrollmentKey(id),
     onSuccess: (result, shuttleId) => client.setQueryData(qk.shuttles.enrollmentKey(shuttleId), result),
   });
 }
@@ -56,7 +54,7 @@ export function useRotateShuttleKey() {
 export function useRevertShuttleKey() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: adminApi.revertShuttleEnrollmentKey,
+    mutationFn: (id) => adminApi.revertShuttleEnrollmentKey(id),
     onSuccess: (result, shuttleId) => client.setQueryData(qk.shuttles.enrollmentKey(shuttleId), result),
   });
 }

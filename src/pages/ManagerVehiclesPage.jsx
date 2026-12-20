@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { VehicleAssignment } from './VehicleAssignment';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/shared/page-header';
@@ -46,7 +47,7 @@ const MAINTENANCE_STATUSES = ['ACTIVE', 'MAINTENANCE', 'OUT_OF_SERVICE'];
 // No vehicle ID (the backend generates one from the plate) and no service type
 // (it follows the organization).
 const EMPTY_CREATE = {
-  vehicleName: '', numberPlate: '',
+  vehicleName: '', numberPlate: '', seatCapacity: '',
   routeMode: 'EXISTING', routeId: '',
   vehicleType: 'AC',
   organizationCategory: '', organizationId: '',
@@ -117,6 +118,7 @@ export function ManagerVehiclesPage() {
   // Loads the manager's full fleet, not a page of it — a deliberate, documented
   // tradeoff (issue #10), not an oversight. See docs/modules/BUSES.md §6.
   const isOnline = useOnlineStatus();
+  const [params, setParams] = useSearchParams();
   const vehiclesQ = useManagerVehicles();
   const shuttlesQ = useManagerShuttles();
   const [assignmentFilter, setAssignmentFilter] = useState('ALL');
@@ -148,6 +150,8 @@ export function ManagerVehiclesPage() {
 
   const vehicles = vehiclesQ.data?.data || [];
   const shuttles = shuttlesQ.data?.data || [];
+  const serviceFor = (vehicle) => vehicle && shuttles.find((s) => s.currentVehicle?._id === vehicle._id);
+  const editingService = serviceFor(editVehicle);
   const assignedVehicleIds = new Set([
     ...shuttles.map((s) => String(s.currentVehicle?._id || '')).filter(Boolean),
     ...vehicles.filter((v) => v.driverId).map((v) => String(v._id)),
@@ -233,10 +237,12 @@ export function ManagerVehiclesPage() {
         routeId: createForm.routeId,
         vehicleType: createForm.vehicleType,
         reason: createForm.reason,
+        ...(createForm.seatCapacity ? { seatCapacity: Number(createForm.seatCapacity) } : {}),
         ...organizationPayload(createForm),
       });
       if (result?.data?.vehicle) {
         toast('Vehicle created');
+        if (result.data.vehicle._id) setParams({ vehicle: result.data.vehicle._id });
       } else {
         // No vehicle in the response means this fleet already has one, so the
         // request went to a super admin for approval instead of being created.
@@ -252,6 +258,7 @@ export function ManagerVehiclesPage() {
     setEditVehicle(vehicle);
     setEditForm({
       vehicleName: vehicle.vehicleName || '',
+      seatCapacity: vehicle.seatCapacity ?? '',
       numberPlate: vehicle.numberPlate || '',
       routeId: vehicle.routeId || '',
       vehicleType: vehicle.vehicleType || 'AC',
@@ -270,17 +277,20 @@ export function ManagerVehiclesPage() {
       setEditError(PLATE_FORMAT_MESSAGE);
       return;
     }
-    const orgError = organizationError(editForm);
+    const orgError = !editingService && organizationError(editForm);
     if (orgError) {
       setEditError(orgError);
       return;
     }
     const { organizationCategory, organizationId, ...fields } = editForm;
+    if (editingService) delete fields.routeId;
+    if (fields.seatCapacity === '' || Number(fields.seatCapacity) === editVehicle.seatCapacity) delete fields.seatCapacity;
+    else fields.seatCapacity = Number(fields.seatCapacity);
     try {
       await updateVehicleM.mutateAsync({
         vehicleId: editVehicle.vehicleId,
         // null clears the organization, which makes the vehicle public.
-        payload: {
+        payload: editingService ? fields : {
           ...fields,
           organizationId: organizationId || null,
           ...(organizationId ? { organizationCategory } : {}),
@@ -309,7 +319,13 @@ export function ManagerVehiclesPage() {
 
   const renderActions = (vehicle) => (
     <div className="flex items-center justify-end gap-0.5 coarse:gap-2">
-      <Button size="sm" variant="ghost" asChild><Link to={`/manager/shuttles?vehicle=${encodeURIComponent(vehicle._id)}`}>{assignedVehicleIds.has(String(vehicle._id)) ? 'Change' : 'Assign'}</Link></Button>
+      {!shuttlesQ.data ? <span>Checking assignment...</span> : vehicle.driverId && !serviceFor(vehicle)
+        ? <Badge variant="warning">Migration required</Badge>
+        : <Button size="sm" variant="ghost" asChild>
+          <Link to={`/manager/vehicles?vehicle=${encodeURIComponent(vehicle._id)}`}>
+            {serviceFor(vehicle) ? 'Manage' : 'Assign driver'}
+          </Link>
+        </Button>}
       <IconAction
         label={isOnline ? 'Edit vehicle' : 'Edit vehicle (unavailable offline)'}
         disabled={!isOnline}
@@ -482,6 +498,22 @@ export function ManagerVehiclesPage() {
         }
       />
 
+      {params.has('vehicle') || params.has('driver') || params.has('service') ? (
+        <VehicleAssignment key={params.toString()} />
+      ) : null}
+      {shuttles.some((item) => !item.currentVehicle) && (
+        <section className="rounded-lg border p-4 space-y-2">
+          <h2 className="font-medium">Needs a vehicle</h2>
+          {shuttles.filter((item) => !item.currentVehicle).map((item) => (
+            <div key={item._id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>{item.name} - {item.riderCount || 0} riders</span>
+              <Button size="sm" variant="outline" asChild>
+                <Link to={`/manager/vehicles?service=${item._id}`}>Assign vehicle</Link>
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
       {vehicles.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2" aria-label="Vehicle assignment filter">
@@ -606,6 +638,10 @@ export function ManagerVehiclesPage() {
                   <SelectTrigger id="cb-vehicletype"><SelectValue /></SelectTrigger>
                   <SelectContent>{VEHICLE_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
+                <Label htmlFor="cb-capacity">Seat capacity</Label>
+                <Input id="cb-capacity" type="number" min={1} max={100} step={1}
+                  placeholder="Optional" value={createForm.seatCapacity ?? ''}
+                  onChange={(event) => setCreateForm((prev) => ({ ...prev, seatCapacity: event.target.value }))} />
               </div>
             </div>
             {vehicles.length > 0 && (
@@ -622,7 +658,7 @@ export function ManagerVehiclesPage() {
               <Link to="/manager/accounts" className="inline-flex items-center coarse:min-h-11 font-medium text-primary underline-offset-4 hover:underline">
                 Drivers page
               </Link>
-              {' '}using this vehicle&apos;s number plate.
+              {' '}before assigning them here. You can leave the vehicle unassigned as a spare.
             </p>
           </div>
 
@@ -677,6 +713,9 @@ export function ManagerVehiclesPage() {
                 placeholder={PLATE_PLACEHOLDER}
               />
             </div>
+            {editingService ? <div className="text-sm">
+              Route and organization are managed by <Link className="underline" to={`/manager/vehicles?vehicle=${editVehicle?._id}`} onClick={() => setEditVehicle(null)}>{editingService.name}</Link>.
+            </div> : (
             <div className="space-y-1.5">
               <Label htmlFor="eb-route">Route</Label>
               <Select value={editForm.routeId || ''} onValueChange={(v) => setEditForm((p) => ({ ...p, routeId: v }))}>
@@ -699,8 +738,9 @@ export function ManagerVehiclesPage() {
                 </SelectContent>
               </Select>
             </div>
+            )}
           </div>
-          <OrganizationPicker
+          {!editingService && <OrganizationPicker
             idPrefix="eb"
             category={editForm.organizationCategory}
             organizationId={editForm.organizationId}
@@ -708,7 +748,7 @@ export function ManagerVehiclesPage() {
             loading={editOrganizationsQ.isLoading}
             onCreate={createOrganization(editForm.organizationCategory)}
             onChange={(next) => setEditForm((p) => ({ ...p, ...next }))}
-          />
+          />}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="eb-vehicletype">Vehicle Type</Label>
@@ -716,6 +756,10 @@ export function ManagerVehiclesPage() {
                 <SelectTrigger id="eb-vehicletype"><SelectValue /></SelectTrigger>
                 <SelectContent>{VEHICLE_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
               </Select>
+                <Label htmlFor="eb-capacity">Seat capacity</Label>
+                <Input id="eb-capacity" type="number" min={1} max={100} step={1}
+                  placeholder="Optional" value={editForm.seatCapacity ?? ''}
+                  onChange={(event) => setEditForm((prev) => ({ ...prev, seatCapacity: event.target.value }))} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="eb-maint">Maintenance</Label>

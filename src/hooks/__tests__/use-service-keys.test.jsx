@@ -2,18 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  useDriverEnrollmentKey,
-  useRotateDriverEnrollmentKey,
-  useRevertDriverEnrollmentKey,
-} from '@/hooks/use-drivers';
+  useShuttleEnrollmentKey,
+  useRotateShuttleKey,
+  useRevertShuttleKey,
+} from '@/hooks/use-shuttles';
 import { qk } from '@/lib/queryKeys';
 import { adminApi } from '@/api';
 
 vi.mock('@/api', () => ({
   adminApi: {
-    getDriverEnrollmentKey: vi.fn(),
-    rotateDriverEnrollmentKey: vi.fn(),
-    revertDriverEnrollmentKey: vi.fn(),
+    getShuttleEnrollmentKey: vi.fn(),
+    rotateShuttleEnrollmentKey: vi.fn(),
+    revertShuttleEnrollmentKey: vi.fn(),
   },
 }));
 
@@ -27,34 +27,34 @@ function makeWrapper() {
   return { client, wrapper };
 }
 
-describe('useDriverEnrollmentKey — a cached query, not a mutation', () => {
+describe('useShuttleEnrollmentKey — a cached query, not a mutation', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('does not fetch until enabled', () => {
     const { wrapper } = makeWrapper();
-    renderHook(() => useDriverEnrollmentKey('driver-1', { enabled: false }), { wrapper });
-    expect(adminApi.getDriverEnrollmentKey).not.toHaveBeenCalled();
+    renderHook(() => useShuttleEnrollmentKey('service-1', false), { wrapper });
+    expect(adminApi.getShuttleEnrollmentKey).not.toHaveBeenCalled();
   });
 
   it('fetches once enabled and exposes the key', async () => {
-    adminApi.getDriverEnrollmentKey.mockResolvedValue({
+    adminApi.getShuttleEnrollmentKey.mockResolvedValue({
       success: true,
       data: { enrollmentKey: 'RTE9-K2MP-77QX', canRevert: false },
     });
     const { wrapper } = makeWrapper();
 
     const { result } = renderHook(
-      () => useDriverEnrollmentKey('driver-1', { enabled: true }),
+      () => useShuttleEnrollmentKey('service-1', true),
       { wrapper },
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(adminApi.getDriverEnrollmentKey).toHaveBeenCalledWith('driver-1');
+    expect(adminApi.getShuttleEnrollmentKey).toHaveBeenCalledWith('service-1');
     expect(result.current.data.data.enrollmentKey).toBe('RTE9-K2MP-77QX');
   });
 
   it('serves a cached key to a disabled instance without a network call (the offline path)', async () => {
-    adminApi.getDriverEnrollmentKey.mockResolvedValue({
+    adminApi.getShuttleEnrollmentKey.mockResolvedValue({
       success: true,
       data: { enrollmentKey: 'CACHED-0001', canRevert: false },
     });
@@ -62,62 +62,62 @@ describe('useDriverEnrollmentKey — a cached query, not a mutation', () => {
 
     // First mount reveals the key while "online".
     const first = renderHook(
-      () => useDriverEnrollmentKey('driver-1', { enabled: true }),
+      () => useShuttleEnrollmentKey('service-1', true),
       { wrapper },
     );
     await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
-    expect(adminApi.getDriverEnrollmentKey).toHaveBeenCalledTimes(1);
+    expect(adminApi.getShuttleEnrollmentKey).toHaveBeenCalledTimes(1);
 
     // A fresh, still-disabled instance (e.g. after the row re-rendered) reads
     // the same cache entry with no further request — staleTime: Infinity.
     const second = renderHook(
-      () => useDriverEnrollmentKey('driver-1', { enabled: false }),
+      () => useShuttleEnrollmentKey('service-1', false),
       { wrapper },
     );
     expect(second.result.current.data.data.enrollmentKey).toBe('CACHED-0001');
-    expect(adminApi.getDriverEnrollmentKey).toHaveBeenCalledTimes(1);
-    expect(client.getQueryData(qk.drivers.enrollmentKey('driver-1'))).toBeTruthy();
+    expect(adminApi.getShuttleEnrollmentKey).toHaveBeenCalledTimes(1);
+    expect(client.getQueryData(qk.shuttles.enrollmentKey('service-1'))).toBeTruthy();
   });
 
-  it('keeps a separate cache entry per driver', async () => {
-    adminApi.getDriverEnrollmentKey.mockImplementation((id) =>
+  it('keeps a separate cache entry per service', async () => {
+    adminApi.getShuttleEnrollmentKey.mockImplementation((id) =>
       Promise.resolve({ success: true, data: { enrollmentKey: `KEY-${id}`, canRevert: false } }),
     );
     const { wrapper } = makeWrapper();
 
-    const a = renderHook(() => useDriverEnrollmentKey('driver-1', { enabled: true }), { wrapper });
-    const b = renderHook(() => useDriverEnrollmentKey('driver-2', { enabled: true }), { wrapper });
+    const a = renderHook(() => useShuttleEnrollmentKey('service-1', true), { wrapper });
+    const b = renderHook(() => useShuttleEnrollmentKey('service-2', true), { wrapper });
 
     await waitFor(() => expect(a.result.current.isSuccess).toBe(true));
     await waitFor(() => expect(b.result.current.isSuccess).toBe(true));
-    expect(a.result.current.data.data.enrollmentKey).toBe('KEY-driver-1');
-    expect(b.result.current.data.data.enrollmentKey).toBe('KEY-driver-2');
+    expect(a.result.current.data.data.enrollmentKey).toBe('KEY-service-1');
+    expect(b.result.current.data.data.enrollmentKey).toBe('KEY-service-2');
   });
 });
 
 describe('rotate / revert write the new key into the reveal cache', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('useRotateDriverEnrollmentKey.setQueryData updates qk.drivers.enrollmentKey', async () => {
+  it('useRotateShuttleKey.setQueryData updates qk.shuttles.enrollmentKey', async () => {
     const res = { success: true, data: { enrollmentKey: 'NEW-0001', canRevert: true } };
-    adminApi.rotateDriverEnrollmentKey.mockResolvedValue(res);
+    adminApi.rotateShuttleEnrollmentKey.mockResolvedValue(res);
     const { client, wrapper } = makeWrapper();
 
-    const { result } = renderHook(() => useRotateDriverEnrollmentKey(), { wrapper });
-    await result.current.mutateAsync({ driverId: 'driver-1' });
+    const { result } = renderHook(() => useRotateShuttleKey(), { wrapper });
+    await result.current.mutateAsync('service-1');
 
-    expect(adminApi.rotateDriverEnrollmentKey).toHaveBeenCalledWith('driver-1');
-    expect(client.getQueryData(qk.drivers.enrollmentKey('driver-1'))).toEqual(res);
+    expect(adminApi.rotateShuttleEnrollmentKey).toHaveBeenCalledWith('service-1');
+    expect(client.getQueryData(qk.shuttles.enrollmentKey('service-1'))).toEqual(res);
   });
 
-  it('useRevertDriverEnrollmentKey.setQueryData restores the previous key in the cache', async () => {
+  it('useRevertShuttleKey.setQueryData restores the previous key in the cache', async () => {
     const res = { success: true, data: { enrollmentKey: 'OLD-0001', canRevert: false } };
-    adminApi.revertDriverEnrollmentKey.mockResolvedValue(res);
+    adminApi.revertShuttleEnrollmentKey.mockResolvedValue(res);
     const { client, wrapper } = makeWrapper();
 
-    const { result } = renderHook(() => useRevertDriverEnrollmentKey(), { wrapper });
-    await result.current.mutateAsync({ driverId: 'driver-1' });
+    const { result } = renderHook(() => useRevertShuttleKey(), { wrapper });
+    await result.current.mutateAsync('service-1');
 
-    expect(client.getQueryData(qk.drivers.enrollmentKey('driver-1'))).toEqual(res);
+    expect(client.getQueryData(qk.shuttles.enrollmentKey('service-1'))).toEqual(res);
   });
 });

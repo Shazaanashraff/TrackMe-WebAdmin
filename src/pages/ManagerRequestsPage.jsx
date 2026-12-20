@@ -410,12 +410,12 @@ export function ManagerRequestsPage() {
 
   const target = pendingDecision?.request;
   const action = pendingDecision?.action;
-  const targetDriver = target?.shuttle?.name || target?.driver?.name || 'this shuttle';
+  const targetDriver = target?.shuttle?.name || target?.driver?.name || 'this service';
 
   const dialogCopy = {
     approve: {
       title: `Approve ${passengerLabel(target?.passenger)}?`,
-      description: `They will be enrolled with ${targetDriver} and can see their shuttle.`,
+      description: `They will be enrolled with ${targetDriver} and can see their vehicle.`,
       confirmLabel: 'Approve',
       destructive: false,
     },
@@ -427,7 +427,7 @@ export function ManagerRequestsPage() {
     },
     remove: {
       title: `Remove ${passengerLabel(target?.passenger)}?`,
-      description: `They will stop riding with ${targetDriver} and lose sight of the shuttle straight away. They can enrol again with the shuttle key.`,
+      description: `They will stop riding with ${targetDriver} and lose sight of the vehicle straight away. They can enrol again with the enrollment key.`,
       confirmLabel: 'Remove',
       destructive: true,
     },
@@ -463,8 +463,8 @@ export function ManagerRequestsPage() {
         </Select>
         <Select value={shuttleId || ALL_DRIVERS} onValueChange={setShuttle}
           disabled={shuttlesQ.isLoading || !!shuttlesQ.error || !shuttleOptions.length}>
-          <SelectTrigger aria-label="Filter by shuttle" className="w-full sm:w-64"><SelectValue placeholder="All shuttles" /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL_DRIVERS}>All shuttles</SelectItem>
+          <SelectTrigger aria-label="Filter by service" className="w-full sm:w-64"><SelectValue placeholder="All services" /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL_DRIVERS}>All services</SelectItem>
             {shuttleOptions.map((shuttle) => <SelectItem key={shuttle._id} value={shuttle._id}>{shuttle.name}</SelectItem>)}
           </SelectContent>
         </Select>

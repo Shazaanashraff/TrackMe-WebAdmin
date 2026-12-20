@@ -50,7 +50,7 @@ export function isLiveQueryKey(queryKey) {
  * so a brief disconnect doesn't blank a key the manager already opened — but it
  * must never be written to disk on a possibly-shared admin machine. Excluded
  * from the persister by the same opt-out shape as the live check: a literal
- * 'enrollment-key' key segment names it (see qk.drivers.enrollmentKey).
+ * 'enrollment-key' key segment names it (see qk.shuttles.enrollmentKey).
  */
 export function isCredentialQueryKey(queryKey) {
   return Array.isArray(queryKey) && queryKey.some((part) => part === 'enrollment-key');

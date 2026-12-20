@@ -31,8 +31,8 @@ describe('isLiveQueryKey', () => {
 });
 
 describe('isCredentialQueryKey', () => {
-  it('flags the driver enrollment-key query', () => {
-    expect(isCredentialQueryKey(qk.drivers.enrollmentKey('driver-1'))).toBe(true);
+  it('flags the service enrollment-key query', () => {
+    expect(isCredentialQueryKey(qk.shuttles.enrollmentKey('driver-1'))).toBe(true);
   });
 
   it('does not flag ordinary driver keys', () => {
@@ -48,10 +48,10 @@ describe('shouldDehydrateQuery — the persistence safety rail', () => {
     ).toBe(false);
   });
 
-  it('refuses to persist the driver enrollment key — a credential stays in memory only', () => {
+  it('refuses to persist the service enrollment key — a credential stays in memory only', () => {
     expect(
       shouldDehydrateQuery({
-        queryKey: qk.drivers.enrollmentKey('driver-1'),
+        queryKey: qk.shuttles.enrollmentKey('driver-1'),
         state: { status: 'success' },
       })
     ).toBe(false);
@@ -81,7 +81,6 @@ describe('shouldDehydrateQuery — the persistence safety rail', () => {
 
     const credentialKeys = keys.filter(isCredentialQueryKey);
     expect(credentialKeys).toEqual([
-      qk.drivers.enrollmentKey('placeholder'),
       qk.shuttles.enrollmentKey('placeholder'),
     ]);
 

@@ -19,7 +19,6 @@ import { RoutesPage } from './pages/RoutesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ManagerDashboardPage } from './pages/ManagerDashboardPage';
 import { ManagerVehiclesPage } from './pages/ManagerVehiclesPage';
-import { ManagerShuttlesPage } from './pages/ManagerShuttlesPage';
 import { ManagerCustomRoutesPage } from './pages/ManagerCustomRoutesPage';
 import { ManagerTrackingPage } from './pages/ManagerTrackingPage';
 import { ManagerAccountsPage } from './pages/ManagerAccountsPage';
@@ -34,6 +33,11 @@ import { useTypographyScope } from './hooks/use-typography-scope';
 import { StyleGuidePage } from './pages/StyleGuidePage';
 import { DeveloperPage } from './pages/DeveloperPage';
 import { EnrollmentFormPage } from './pages/EnrollmentFormPage';
+
+function LegacyFleetLink() {
+  const [params] = useSearchParams();
+  return <Navigate replace to={{ pathname: '/manager/vehicles', search: params.toString() }} />;
+}
 
 // Public marketing page. Lazy so the portal's own bundle never pays for it.
 const LandingPage = lazy(() => import('./pages/landing/LandingPage'));
@@ -96,7 +100,7 @@ function ProtectedShell({
         <Route path="/" element={<Navigate to="/manager/dashboard" replace />} />
         <Route path="/manager/dashboard" element={<ManagerDashboardPage />} />
         <Route path="/manager/vehicles" element={<ManagerVehiclesPage />} />
-        <Route path="/manager/shuttles" element={<ManagerShuttlesPage />} />
+        <Route path="/manager/shuttles" element={<LegacyFleetLink />} />
         <Route path="/manager/custom-routes" element={<ManagerCustomRoutesPage />} />
         <Route path="/manager/tracking" element={<ManagerTrackingPage />} />
         <Route path="/manager/accounts" element={<ManagerAccountsPage />} />
