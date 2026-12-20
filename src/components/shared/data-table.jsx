@@ -47,10 +47,11 @@ export function DataTable({
   emptyIcon,
   skeletonRows = 8,
   renderMobileCard,
+  cardMediaQuery,
   totalCount,
 }) {
   const isOnline = useOnlineStatus();
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(cardMediaQuery);
   const [sorting, setSorting] = useState([]);
   const [columnVisibility, setColumnVisibility] = useState({});
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: PAGE_SIZE });

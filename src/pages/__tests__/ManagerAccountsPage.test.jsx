@@ -27,6 +27,9 @@ vi.mock('sonner', () => ({ toast: vi.fn() }));
 
 vi.mock('@/hooks/use-online-status', () => ({ useOnlineStatus: vi.fn(() => true) }));
 
+import { useManagerShuttles } from '@/hooks/use-shuttles';
+import { useIsMobile } from '@/hooks/use-is-mobile';
+vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: vi.fn(() => false) }));
 import { toast } from 'sonner';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 
@@ -71,11 +74,15 @@ function makeMutation(overrides = {}) {
 
 function defaultHooks({
   drivers = DRIVERS,
+  shuttles = [],
+  mobile = false,
   online = true,
   createMut,
   updateMut,
   viewPwMut,
 } = {}) {
+  useIsMobile.mockReturnValue(mobile);
+  useManagerShuttles.mockReturnValue({ data: { data: shuttles } });
   useManagerDrivers.mockReturnValue({
     data: { data: drivers }, isLoading: false, error: null, refetch: vi.fn(),
   });
@@ -103,6 +110,8 @@ describe('ManagerAccountsPage: driver directory', () => {
     setup();
 
     expect(screen.getByText('DRV-4K7P-9XQ2')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /View details for Kamal/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Assign vehicle for Sunil Silva' })).toHaveAttribute('href', '/manager/accounts?driver=driver-2');
     expect(screen.getAllByText('Migration required').length).toBeGreaterThan(0);
   });
 
@@ -112,8 +121,47 @@ describe('ManagerAccountsPage: driver directory', () => {
     expect(screen.queryByText('Total Drivers')).not.toBeInTheDocument();
     expect(screen.queryByText('Driver directory')).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: /email/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: /^phone/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: /driver id/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /^phone/i })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /driver id/i })).toBeInTheDocument();
+  });
+
+  it('links the current plate and missing vehicle to their respective services', () => {
+    setup({ shuttles: [
+      { _id: 's1', currentDriver: DRIVERS[0], currentVehicle: { numberPlate: 'NEW-1234' },
+        organization: { name: 'New School' }, serviceType: 'SCHOOL' },
+      { _id: 's2', currentDriver: DRIVERS[1], currentVehicle: null, serviceType: 'PUBLIC' },
+    ] });
+    expect(screen.getByRole('link', { name: 'View details for Kamal Perera' })).toHaveAttribute('href', '/manager/accounts?service=s1');
+    expect(screen.getByRole('link', { name: 'View details for Sunil Silva' })).toHaveAttribute('href', '/manager/accounts?service=s2');
+    expect(screen.getByText('New School')).toBeInTheDocument();
+    expect(screen.getByText('Public')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'NEW-1234' })).toHaveAttribute('href', '/manager/accounts?service=s1');
+    expect(screen.getByRole('link', { name: 'Needs vehicle' })).toHaveAttribute('href', '/manager/accounts?service=s2');
+  });
+
+  it('labels mobile fields and links the assigned plate', () => {
+    setup({ mobile: true, drivers: [DRIVERS[0]], shuttles: [{
+      _id: 's1', currentDriver: DRIVERS[0], currentVehicle: DRIVERS[0].vehicle,
+      serviceType: 'SCHOOL', organization: DRIVERS[0].organization,
+    }] });
+    for (const label of ['Driver ID', 'Phone', 'Organization', 'Royal College']) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByRole('link', { name: 'View details for Kamal Perera' })).toHaveClass('w-full');
+    expect(screen.getByRole('link', { name: 'AB-1234' })).toHaveAttribute('href', '/manager/accounts?service=s1');
+  });
+
+  it('allows hiding Phone independently of Driver ID', async () => {
+    const { user } = setup();
+    expect(screen.getByText('0771234567')).toBeInTheDocument();
+    for (const name of ['Driver ID', 'Phone']) {
+      await user.click(screen.getByRole('button', { name }));
+      expect(screen.getByRole('columnheader', { name })).toHaveAttribute('aria-sort', 'ascending');
+    }
+    await user.click(screen.getByRole('button', { name: 'Columns' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Phone' }));
+    expect(screen.queryByText('0771234567')).not.toBeInTheDocument();
+    expect(screen.getByText('DRV-4K7P-9XQ2')).toBeInTheDocument();
   });
 
   it('names the empty state rather than leaving a blank cell', () => {
@@ -148,7 +196,7 @@ describe('ManagerAccountsPage: shuttle responsibilities', () => {
   it('keeps key controls and inline passwords out of the directory', () => {
     setup();
     expect(screen.queryByText(/service key|show key|show password/i)).not.toBeInTheDocument();
-    expect(screen.getByText('Service')).toBeInTheDocument();
+    expect(screen.queryByText('Service')).not.toBeInTheDocument();
   });
 });
 describe('ManagerAccountsPage: disable driver confirmation (issue #50)', () => {

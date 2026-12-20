@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { VehicleAssignment } from './VehicleAssignment';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, MoreHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/shared/page-header';
@@ -9,7 +10,6 @@ import { FormDialog } from '@/components/shared/form-dialog';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { PasswordInput } from '@/components/shared/password-input';
 import { useOnlineStatus } from '@/hooks/use-online-status';
-import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -100,6 +100,7 @@ function driverStatus(driver) {
 
 export function ManagerAccountsPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const isOnline = useOnlineStatus();
   const driversQ = useManagerDrivers();
   const shuttlesQ = useManagerShuttles();
@@ -294,14 +295,50 @@ export function ManagerAccountsPage() {
   };
 
   const needsMigration = (driver) => driver.vehicle && !shuttleByDriverId.has(String(driver._id));
-  const renderShuttle = (driver) => {
-    if (!shuttlesQ.data) return shuttlesQ.isError ? 'Unavailable' : 'Checking...';
-    if (needsMigration(driver)) return <Badge variant="warning">Migration required</Badge>;
+  const organizationLabel = (driver) => {
     const shuttle = shuttleByDriverId.get(String(driver._id));
-    return shuttle
-      ? <Link className="underline underline-offset-4" to={`/manager/vehicles?driver=${driver._id}`}>{shuttle.name}</Link>
-      : <span className="text-muted-foreground">Unassigned</span>;
+    if (shuttle) return shuttle.serviceType === 'PUBLIC' ? 'Public' : shuttle.organization?.name || 'Unavailable';
+    if (!shuttlesQ.data) return shuttlesQ.isError ? 'Unavailable' : 'Checking...';
+    return driver.vehicle ? driver.organization?.name || 'Unavailable' : 'Unassigned';
   };
+
+  const serviceUrl = (shuttle) => `/manager/accounts?service=${encodeURIComponent(shuttle._id)}`;
+  const assignmentUrl = (driver) => `/manager/accounts?driver=${encodeURIComponent(driver._id)}`;
+
+  const renderAssignmentAction = (driver, mobile = false) => {
+    if (!shuttlesQ.data || needsMigration(driver)) return null;
+    const shuttle = shuttleByDriverId.get(String(driver._id));
+    const label = shuttle ? 'View details' : 'Assign vehicle';
+    return (
+      <Button asChild variant="outline" size="sm" className={mobile ? 'mt-2 min-h-11 w-full' : 'coarse:min-h-11'}>
+        <Link to={shuttle ? serviceUrl(shuttle) : assignmentUrl(driver)}
+          aria-label={`${label} for ${driver.name}`} aria-haspopup="dialog">
+          {label}
+        </Link>
+      </Button>
+    );
+  };
+
+  const renderVehicle = (driver) => {
+    const shuttle = shuttleByDriverId.get(String(driver._id));
+    if (shuttle) {
+      const vehicle = shuttle.currentVehicle;
+      return (
+        <Link className="underline underline-offset-4" to={serviceUrl(shuttle)}>
+          {vehicle ? vehicle.numberPlate || vehicle.vehicleId : 'Needs vehicle'}
+        </Link>
+      );
+    }
+    if (!shuttlesQ.data) return shuttlesQ.isError ? 'Unavailable' : 'Checking...';
+    if (!driver.vehicle) return <span className="text-muted-foreground">Unassigned</span>;
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <span>{driver.vehicle.numberPlate || driver.vehicle.vehicleId}</span>
+        <Badge variant="warning">Migration required</Badge>
+      </div>
+    );
+  };
+
   const renderActionsCell = (driver) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -310,7 +347,7 @@ export function ManagerAccountsPage() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem disabled={!shuttlesQ.data || Boolean(needsMigration(driver))} onSelect={() => navigate(`/manager/vehicles?driver=${encodeURIComponent(driver._id)}`)}>
+        <DropdownMenuItem disabled={!shuttlesQ.data || Boolean(needsMigration(driver))} onSelect={() => navigate(assignmentUrl(driver))}>
           {assignedDriverIds.has(String(driver._id)) ? 'Change vehicle assignment' : 'Assign vehicle'}
         </DropdownMenuItem>
         {!isOnline && (
@@ -347,43 +384,30 @@ export function ManagerAccountsPage() {
       id: 'name',
       header: 'Driver',
       accessorKey: 'name',
-      cell: (info) => {
-        const driver = info.row.original;
-        return (
-          <div>
-            <span className="font-medium text-foreground">{driver.name}</span>
-            <div className="text-xs">
-              {driver.driverCode
-                ? <code className="whitespace-nowrap">{driver.driverCode}</code>
-                : <span className="text-muted-foreground">No ID yet</span>}
-              {driver.phoneNumber && (
-                <span className="text-muted-foreground tabular-nums">{` · ${driver.phoneNumber}`}</span>
-              )}
-            </div>
-          </div>
-        );
-      },
+      cell: (info) => <span className="font-medium">{info.getValue()}</span>,
     },
     {
-      id: 'service',
-      header: 'Service',
-      accessorFn: (driver) => shuttleByDriverId.get(String(driver._id))?.name || '',
-      cell: ({ row }) => renderShuttle(row.original),
+      header: 'Driver ID',
+      accessorKey: 'driverCode',
+      cell: (info) => info.getValue()
+        ? <code className="whitespace-nowrap text-xs">{info.getValue()}</code>
+        : <span className="text-muted-foreground">Not issued</span>,
+    },
+    {
+      header: 'Phone',
+      accessorKey: 'phoneNumber',
+      cell: (info) => <span className="whitespace-nowrap tabular-nums">{info.getValue() || 'None'}</span>,
+    },
+    {
+      id: 'organization',
+      header: 'Organization',
+      accessorFn: organizationLabel,
     },
     {
       id: 'vehicle',
       header: 'Vehicle',
-      accessorKey: 'vehicle',
       enableSorting: false,
-      cell: (info) => {
-        const vehicle = info.getValue();
-        if (!vehicle) return <span className="text-muted-foreground">Unassigned</span>;
-        // The plate is what a manager actually recognises a bus by. The internal
-        // vehicleId was the longest string in the row and added no meaning at a
-        // glance — it stays available on the Vehicles page. Fall back to it only
-        // if a record somehow has no plate, so the cell is never blank.
-        return <span className="tabular-nums">{vehicle.numberPlate || vehicle.vehicleId}</span>;
-      },
+      cell: ({ row }) => renderVehicle(row.original),
     },
     {
       id: 'status',
@@ -399,13 +423,17 @@ export function ManagerAccountsPage() {
       header: '',
       accessorKey: '_id',
       enableSorting: false,
-      cell: (info) => renderActionsCell(info.row.original),
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-2">
+          {renderAssignmentAction(row.original)}
+          {renderActionsCell(row.original)}
+        </div>
+      ),
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [driversQ.data, navigate, isOnline, shuttlesQ.data, shuttlesQ.isError]);
 
   const renderMobileCard = (driver) => {
-    const organization = driver.organization;
     const { variant, label } = driverStatus(driver);
 
     return (
@@ -413,9 +441,6 @@ export function ManagerAccountsPage() {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-medium text-foreground truncate">{driver.name}</p>
-            {driver.driverCode
-              ? <code className="text-xs text-muted-foreground">{driver.driverCode}</code>
-              : <span className="text-xs text-muted-foreground">Not issued</span>}
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <Badge variant={variant}>{label}</Badge>
@@ -425,24 +450,20 @@ export function ManagerAccountsPage() {
 
         <dl className="space-y-1 text-xs">
           <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground shrink-0">Organization</dt>
-            <dd className={cn('text-right break-words', !organization && 'text-muted-foreground')}>
-              {organization
-                ? `${organization.name} · ${categoryLabel(organization.serviceType)}`
-                : 'None'}
-            </dd>
+            <dt className="text-muted-foreground">Driver ID</dt>
+            <dd><code>{driver.driverCode || 'Not issued'}</code></dd>
           </div>
           <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground">Phone</dt>
             <dd className="text-right tabular-nums">{driver.phoneNumber || 'None'}</dd>
           </div>
           <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground shrink-0">Organization</dt>
+            <dd className="text-right break-words">{organizationLabel(driver)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground shrink-0">Vehicle</dt>
-            <dd className={cn('text-right tabular-nums', !driver.vehicle && 'text-muted-foreground')}>
-              {driver.vehicle
-                ? (driver.vehicle.numberPlate || driver.vehicle.vehicleId)
-                : 'Unassigned'}
-            </dd>
+            <dd className="text-right">{renderVehicle(driver)}</dd>
           </div>
         </dl>
 
@@ -452,14 +473,14 @@ export function ManagerAccountsPage() {
           <span className="text-muted-foreground">Email: </span>
           {driver.email || 'None'}
         </p>
-
-            <div className="text-sm">Service: {renderShuttle(driver)}</div>
+        {renderAssignmentAction(driver, true)}
       </div>
     );
   };
 
   return (
     <div className="space-y-6">
+      {(params.has('service') || params.has('driver') || params.has('vehicle')) && <VehicleAssignment key={params.toString()} />}
       <PageHeader
         title="Drivers"
         className="mb-0"
@@ -666,6 +687,7 @@ export function ManagerAccountsPage() {
         emptyDescription="Add your first driver to get started."
         totalCount={drivers.length}
         renderMobileCard={renderMobileCard}
+        cardMediaQuery="(max-width: 1151.98px)"
       />
 
       <FormDialog

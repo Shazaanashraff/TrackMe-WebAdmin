@@ -10,7 +10,7 @@ const first = { _id: 's1', name: 'Morning', status: 'ACTIVE', assignmentVersion:
   currentDriver: { _id: 'd1', name: 'First driver' }, ready: true, riderCount: 2 };
 const second = { _id: 's2', name: 'Afternoon', status: 'ACTIVE', assignmentVersion: 7,
   currentVehicle: { _id: 'v2', numberPlate: 'ABC-2222' },
-  currentDriver: { _id: 'd2', name: 'Second driver' }, ready: true, riderCount: 1 };
+  currentDriver: { _id: 'd2', name: 'Second driver' }, ready: true, riderCount: 0, pendingCount: 0 };
 let enabled = true;
 let fleet = [];
 
@@ -45,6 +45,14 @@ vi.mock('@/hooks/use-tracking', () => ({ useManagerFleetLive: () => ({ data: { d
 vi.mock('sonner', () => ({ toast: vi.fn() }));
 
 describe('VehicleAssignment', () => {
+  it('keeps both filtered passenger links visible even for empty services', () => {
+    render(<MemoryRouter initialEntries={['/manager/vehicles?service=s2']}><VehicleAssignment /></MemoryRouter>);
+    expect(screen.getByRole('dialog', { name: 'ABC-2222' })).toBeInTheDocument();
+    expect(screen.getAllByText('0')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /View passengers/ })).toHaveAttribute('href', '/manager/requests?status=ACTIVE&shuttle=s2');
+    expect(screen.getByRole('link', { name: /Review requests/ })).toHaveAttribute('href', '/manager/requests?status=PENDING&shuttle=s2');
+  });
+
   it('shows the affected shuttle and sends both assignment versions for an occupied move', async () => {
     enabled = true;
     assign.mockClear();

@@ -54,6 +54,7 @@ function useDecideEnrollmentRequest(decide) {
     mutationFn: (id) => decide(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk.enrollmentRequests.all() });
+      queryClient.invalidateQueries({ queryKey: qk.shuttles.list() });
     },
   });
 }
@@ -75,6 +76,7 @@ export function useRemoveEnrollment() {
     mutationFn: (id) => adminApi.removeEnrollment(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk.enrollmentRequests.all() });
+      queryClient.invalidateQueries({ queryKey: qk.shuttles.list() });
       queryClient.invalidateQueries({ queryKey: qk.drivers.all() });
     },
   });
