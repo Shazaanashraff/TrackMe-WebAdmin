@@ -242,6 +242,25 @@ describe('ManagerTrackingPage', () => {
     expect(decodeURIComponent(googleMapsMock.markerInstances.at(-1).options.icon.url)).toContain('rotate(90 27 27)');
   });
 
+  it('shows speed as not reported, not 0 km/h, when the driver sent none', async () => {
+    mockTracking({
+      fleet: [{ ...FLEET[0], location: { ...FLEET[0].location, speed: null } }],
+    });
+    renderPage();
+
+    await waitFor(() => expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0));
+    expect(screen.queryByText('0 km/h')).not.toBeInTheDocument();
+  });
+
+  it('shows a real 0 km/h for a stopped van', async () => {
+    mockTracking({
+      fleet: [{ ...FLEET[0], location: { ...FLEET[0].location, speed: 0 } }],
+    });
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('0 km/h')).toBeInTheDocument());
+  });
+
   it('faces north when no heading has ever arrived', async () => {
     mockTracking({
       fleet: [{ ...FLEET[0], location: { ...FLEET[0].location, heading: null } }],

@@ -18,6 +18,16 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-12-22: Live tracking no longer shows a missing speed as 0 km/h
+- **Branch:** claude/project-thread-uthd8v
+- **Modules touched:** live tracking ([TRACKING.md](modules/TRACKING.md))
+- **What changed:** the selected vehicle's Speed reads "Not reported" when the driver app sent no speed, instead of 0 km/h. A real 0 still shows 0 km/h.
+- **Why:** `Number(null)` is 0, so a van with no speed looked stopped. Pairs with the driver app now sending speed (driver-app issue #54).
+- **Contract impact:** none; `speed` was already optional on `vehicle:update` and the fleet snapshot.
+- **Tests:** `src/pages/__tests__/ManagerTrackingPage.test.jsx` (two cases).
+- **Docs updated:** TRACKING.md, TESTING_GUIDE row.
+- **Follow-ups / known issues:** none.
+
 ## 2026-12-22 — Stale docs and legacy code cleanup
 - **Branch:** claude/project-thread-2yu7g9
 - **Modules touched:** [ACCOUNTS](modules/ACCOUNTS.md), [BUSES](modules/BUSES.md), [DASHBOARD](modules/DASHBOARD.md), [OPERATIONS](modules/OPERATIONS.md), [ENROLLMENT_REQUESTS](modules/ENROLLMENT_REQUESTS.md), [APP_RELEASES](modules/APP_RELEASES.md), [LANDING](modules/LANDING.md)

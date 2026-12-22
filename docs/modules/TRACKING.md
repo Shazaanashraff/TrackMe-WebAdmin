@@ -100,7 +100,7 @@ The full event and authorization contract is in
   drawing it would mount a `Map` and bill a Google map load on every page open with nobody driving.
   `Vehicle.isActive` is never used as a liveness signal.
 
-GPS `speed` is the native location value in metres/second and is converted to km/h for display.
+GPS `speed` is the native location value in metres/second and is converted to km/h for display. A missing `speed` (null) shows "Not reported", never 0 km/h; a real 0 shows 0 km/h. The driver app sends speed from 2026-12-22 (driver-app issue #54); before that every van showed 0 km/h.
 
 Mounting `<Map>` is what costs money, not the positions — those come from the TrackMe API. The map
 is therefore mounted only when `plotted` is non-empty, i.e. at least one vehicle is live or stale.
