@@ -1,7 +1,9 @@
 # Web Admin Testing Docs
 
-This folder holds the canonical web-admin testing strategy and helper refactor plan.
-If these files were moved from the root docs tree, keep them here as the source of truth.
+What is tested, and where, is tracked in [`../TESTING_GUIDE.md`](../TESTING_GUIDE.md). How to add a
+test is in [`../guides/ADDING_A_TEST.md`](../guides/ADDING_A_TEST.md).
 
-- WEB_ADMIN_UNIT_TEST_STRATEGY.md
-- WEB_ADMIN_HELPER_REFACTOR_PLAN.md
+This folder holds the one longer-form plan that is not yet implemented:
+
+- [`stress-testing/`](stress-testing/README.md) — how to load-test the API calls this portal makes
+  (a plan only; no load scripts exist yet).

@@ -333,11 +333,6 @@ export const adminApi = {
       body: JSON.stringify(payload)
     }),
 
-  assignVehiclesToManager: (managerId, vehicleIds) =>
-    request(`/api/super-admin/managers/${managerId}/assign-vehicles`, {
-      method: 'PATCH',
-      body: JSON.stringify({ vehicleIds })
-    }),
 
   getPendingVehicleRequests: (params = {}) => {
     const query = new URLSearchParams(params).toString();
@@ -363,8 +358,6 @@ export const adminApi = {
 
   getManagerDashboard: () => request('/api/manager/dashboard'),
 
-  getVehicleRoutes: () => request('/api/vehicle/routes'),
-
   getManagerVehicles: () => request('/api/manager/vehicles'),
 
   // Current position for every vehicle the authenticated manager owns. The
@@ -383,8 +376,6 @@ export const adminApi = {
     request(`/api/notifications/${notificationId}/read`, { method: 'PUT' }),
 
   markAllNotificationsRead: () => request('/api/notifications/read-all', { method: 'PUT' }),
-
-  getManagerVehicleById: (vehicleId) => request(`/api/manager/vehicles/${vehicleId}`),
 
   updateManagerVehicle: (vehicleId, payload) =>
     request(`/api/manager/vehicles/${vehicleId}`, {
@@ -409,11 +400,6 @@ export const adminApi = {
 
   getManagerRequests: () => request('/api/manager/requests'),
 
-  resetManagerVehicleAccountPassword: (vehicleId, payload) =>
-    request(`/api/manager/vehicle-accounts/${vehicleId}/reset-password`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload)
-    }),
 
   // Public routes + this manager's own named (ACTIVE) private custom routes —
   // the correct source for any "assign a route to my vehicle" dropdown.
@@ -551,7 +537,6 @@ export const adminApi = {
   // manages from the Releases page. The public landing page's own fetch for
   // `/api/app-releases/latest` deliberately bypasses this object — see
   // src/pages/landing/useAppDownloadLinks.js.
-  getAppReleases: () => request('/api/app-releases'),
   getAppReleaseHistory: (app) => request(`/api/app-releases/history?app=${encodeURIComponent(app)}`),
   createAppRelease: (payload) =>
     request('/api/app-releases', {

@@ -16,7 +16,8 @@ Only read files directly when claude-mem has no relevant context, or to verify a
 
 ## Project
 
-React 18 + Vite + MUI admin portal.
+React 18 + Vite admin portal. UI is Radix + Tailwind (shadcn-style); MUI is still present for
+the theme provider and the auth pages. Data fetching is TanStack Query.
 
 ---
 
@@ -29,4 +30,4 @@ React 18 + Vite + MUI admin portal.
 ## Testing policy (no untested code)
 - Any feature or behavior change must add unit tests for new or changed helpers and components.
 - Any backend contract change requires updated integration tests and a new row in docs/TESTING_GUIDE.md.
-- Keep test:unit and test:e2e green before marking work done.
+- Keep `npm test`, `npm run test:e2e`, `npm run lint` and `npm run build` green before marking work done.

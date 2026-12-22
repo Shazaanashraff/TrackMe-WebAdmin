@@ -8,21 +8,23 @@ Super-admin dashboard (`/dashboard`) and the manager dashboard (`/manager/dashbo
 
 ## 1. Purpose
 
-A landing overview for each role: fleet-wide KPIs and a short operations/requests snapshot for the
-super-admin, org-scoped booking/vehicle KPIs for a manager. Both pages also carry a small
-"Analytics"/"Booking Trend" note acknowledging that time-series charts aren't built yet — kept
-deliberately low-profile (issue #15) rather than a large empty placeholder card.
+A landing overview for each role. The super-admin sees one Fleet card (managers, active vehicles,
+and inactive vehicles and pending requests only when above zero), a "Vehicles by manager" bar chart
+(the ten largest fleets) and a "Waiting for approval" list of the first five pending vehicle
+requests. A manager sees one Vehicles card, a Payments preview (sample data) and the vehicles
+currently on a journey. Neither page shows booking, revenue or rating figures (see below).
 
 ## 2. Key files
 
 | File | Responsibility |
 |---|---|
-| `src/pages/DashboardPage.jsx` | Super-admin dashboard: KPI stat cards, a compact operations snapshot (top 6 routes), pending-vehicle-request count, and the compact Analytics note. |
+| `src/pages/DashboardPage.jsx` | Super-admin dashboard: the Fleet `SummaryCard`, the Vehicles by manager chart, and the Waiting for approval list. |
 | `src/pages/ManagerDashboardPage.jsx` | Manager dashboard: one Vehicles card (total, active, and pending only when above zero), a 2/3 Payments preview on the left and a 1/3 "On a journey" list on the right. |
 | `src/components/manager/payments-preview.jsx` | The Payments "Coming soon" section: sample monthly received/expenses chart and expense breakdown. Amounts are masked until the eye button is pressed. Sample data only, no API. |
 | `src/hooks/use-dashboard.js` | `useSuperAdminDashboard()`, `useManagerDashboard()` — the two dashboard KPI queries. |
-| `src/hooks/use-operations.js` | `useOperationsOverview()`, `usePendingVehicleRequests()` — reused by `DashboardPage` for its operations snapshot and pending-request count (not duplicated from `OperationsPage`). |
-| `src/components/shared/stat-card.jsx` | The KPI tile both pages render in a grid. |
+| `src/hooks/use-operations.js` | `useOperationsOverview()`, `usePendingVehicleRequests()` — reused by `DashboardPage` for its chart and its pending requests (not duplicated from `OperationsPage`). |
+| `src/components/shared/summary-card.jsx` | One card holding a few headline figures side by side; a figure can be `hidden` (rendered only above zero) or carry an `href`. Used by both pages. |
+| `src/components/shared/fleet-by-manager-chart.jsx` | The super-admin's Vehicles by manager bar chart (recharts, mounted after `useChartReady` so the bars animate in). |
 
 ## 3. Data flow
 
@@ -39,23 +41,20 @@ ManagerDashboardPage → useManagerDashboard() → adminApi.getManagerDashboard(
 
 | Kind | Name | Notes |
 |---|---|---|
-| REST | `GET /api/super-admin/dashboard` | `{ success, data: { managers, vehicles, bookings, reviews } }` — the KPI numbers `DashboardPage` renders as stat cards. |
-| REST | `GET /api/super-admin/operations` | Reused here (not just `OperationsPage`) for the dashboard's operations snapshot, sliced to the first 6 entries client-side. |
-| REST | `GET /api/super-admin/vehicle-requests?status=PENDING` | Pending-request count shown as a stat card. |
-| REST | `GET /api/manager/dashboard` | `{ success, data: { bookings: { confirmedBookings, cancelledBookings }, ... } }` — manager-scoped server-side. |
+| REST | `GET /api/super-admin/dashboard` | `{ success, data: { managers, vehicles, bookings, reviews } }` — `DashboardPage` reads only `managers` and `vehicles`. |
+| REST | `GET /api/super-admin/operations` | Reused here (not just `OperationsPage`) for the Vehicles by manager chart: per-manager active/inactive counts, the ten largest fleets. |
+| REST | `GET /api/super-admin/vehicle-requests?status=PENDING` | The pending count on the Fleet card and the Waiting for approval list. |
+| REST | `GET /api/manager/dashboard` | Manager-scoped server-side. The page reads `fleet` (total, active, pending); the `bookings` aggregate it also returns is not shown. |
 
 Backend side: [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md).
 
 ## 5. Not visible in the frontend
 
 - **No time-series data exists yet.** Neither dashboard endpoint returns a historical/daily series,
-  so "Analytics" (super-admin) and "Booking Trend" (manager) cannot show a real chart. Rather than a
-  large empty card implying a feature is "about to load", both are a single compact row: a label
-  plus "Not enough data yet" (issue #15). This is not a loading state — it renders unconditionally,
-  independent of `dashQ.isLoading`, since the gap is missing backend data, not slow data.
-- `hasAvgRating` guards against `reviews.averageRating` arriving as a Decimal128-serialized string
-  from the aggregation pipeline — a plain `!= null` check isn't sufficient before calling
-  `.toFixed()`.
+  so neither page draws a trend chart. The super-admin chart is a snapshot of current fleet sizes,
+  not history.
+- The Payments preview on the manager dashboard is sample data with no API behind it, labelled
+  "Coming soon".
 
 ## 6. Known gotchas
 
@@ -65,35 +64,27 @@ Backend side: [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md).
 - `DashboardPage` reuses `useOperationsOverview()`/`usePendingVehicleRequests()` from
   `hooks/use-operations.js` rather than its own hooks — don't fork a duplicate query for the same
   data if you touch this page.
-- The Analytics/Booking Trend note's exact copy ("Not enough data yet") is asserted by tests in both
-  pages — keep it as an isolated text node (not merged into a longer sentence) if you touch it, or
-  update the tests in the same change.
+- Both pages assert that no booking (and, for the super-admin, no rating) figure renders; a re-add
+  fails those tests on purpose.
 
 ## 7. Tests covering this module
 
 | Layer | File | What it locks |
 |---|---|---|
-| RTL | `src/pages/__tests__/DashboardPage.test.jsx` | KPI stat cards, no fabricated currency symbols, empty-operations state, the compact Analytics placeholder (issue #15) — asserts no `py-10` ancestor around the "Not enough data yet" text; partial-failure isolation (issue #26) — `useOperationsOverview` failing alone leaves the KPI cards rendering normally, with exactly one scoped `ErrorState`, not a page-wide banner |
+| RTL | `src/pages/__tests__/DashboardPage.test.jsx` | managers, vehicles and pending requests in one Fleet card; inactive and pending hidden at zero; links to Managers and Operations; no booking or rating figures; chart behind a skeleton then mounted; empty chart state; the Waiting for approval list and its empty state; error state; partial-failure isolation (issue #26) — `useOperationsOverview` failing alone keeps the Fleet card and shows the error only in the chart card; offline with a cached payload keeps the real numbers |
 | RTL | `src/pages/__tests__/ManagerDashboardPage.test.jsx` | one Vehicles card, pending hidden at zero, no booking metrics, running-vehicle list linking to `/manager/tracking?vehicle=<id>`, Payments amounts hidden until the eye button is pressed |
 
 ## 7a. Offline behaviour (Offline & Caching Audit §7)
 
 Both dashboards persist to disk (`gcTime` 24 h, non-live keys). Offline:
 
-- `StatCard` takes `stale` + `asOf` (`dashQ.dataUpdatedAt`) and shows the last-known number greyed
-  with an "as of HH:MM" line — never the red `—`/"Failed to load", which is reserved for a genuine
-  online failure. DashboardPage computes `dashStale = !isOnline && Boolean(data)` and
-  `dashErrored = isError && !dashStale`; the page-level `<ErrorState>` is suppressed while offline
-  (the app-wide `OfflineBanner` already says why, once).
-- The super-admin Dashboard's "Fleet Snapshot" `AsyncSection` now receives `error`/`onRetry` so it
-  degrades the same calm way instead of silently showing "No metrics".
-- ManagerDashboard's "Booking Summary" carries a `StaleChip`.
+- Each card sits in an `AsyncSection`. With cached data it keeps the last-known numbers on screen
+  under an "Offline — showing saved information" note, never "Failed to load", which is reserved
+  for a genuine online failure. With nothing cached it shows the calm `OfflineCard`.
 
 ## 8. Change protocol
 
-See [`_MODULE_TEMPLATE.md`](../guides/_MODULE_TEMPLATE.md). If either dashboard endpoint ever
-starts returning real time-series data, replace the placeholder note with an actual chart in the
-same change that removes the "Not enough data yet" text — don't leave both.
+See [`_MODULE_TEMPLATE.md`](../guides/_MODULE_TEMPLATE.md).
 
 
 ## Responsive behaviour (375px floor)
@@ -106,11 +97,9 @@ becomes a card list; `lg` (1024) = density (3 and 4 column stat grids, the track
 Enforced by [`e2e/responsive-manager.spec.ts`](../../e2e/responsive-manager.spec.ts) at
 375x800 in light and dark. See [`CHANGES.md`](../CHANGES.md) 2026-09-22.
 
-Page specifics: the stat grid is `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`. The Active
-Vehicles card passes the count as `value` and the utilization percentage as `hint` — do not
-concatenate them back into one string, which produced an unreadable `6 (75%)` at phone
-widths. `StatCard` values are `text-2xl sm:text-3xl` with `break-words`, which is what keeps
-a long `Money` value (`LKR 1,284,500.50`) inside its box.
+Page specifics: a `SummaryCard`'s figures sit in a `flex-wrap` row, so on a phone they wrap
+under the card title instead of squeezing. The super-admin chart card and the Waiting for
+approval list are `lg:grid-cols-3` (two thirds and one third), one column below `lg`.
 ## Manager dashboard layout (2026-10-16)
 
 One Vehicles card holds Total, Active and Pending (pending is not rendered at zero). Below it,
@@ -136,14 +125,14 @@ driver by key.
 `ManagerDashboardPage.test.jsx` has a case asserting no revenue or booking content renders,
 so a re-add is caught rather than merely noticed.
 
-**The super-admin dashboard still shows these metrics.** Same argument applies; it was left
-out of that change deliberately.
+The super-admin dashboard dropped them too when it was rebuilt around the Fleet card; its test
+asserts that no booking or rating figure renders.
 
-### Why AsyncSection wraps the stat grid
+### Why AsyncSection wraps the summary card
 
-Not decoration, and not removable because `StatCard` has its own `isLoading`. `AsyncSection`
+Not decoration. `AsyncSection`
 is what supplies the loading skeleton's `role="status"`, the error state and its retry, the
 distinction between "offline" and "actually failed", and the rule that a background refetch
 failing keeps the last-known numbers on screen rather than discarding them. Moving the error
-state onto each card instead makes three cards announce "Failed to load" simultaneously and
-loses the offline wording.
+state onto each figure instead would announce "Failed to load" several times at once and
+lose the offline wording.

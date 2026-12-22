@@ -7,6 +7,14 @@ loading / empty / error states on every page.
 
 **Auth pages (Login, Forgot Password x3) are OUT OF SCOPE — already implemented.**
 
+> **Status (2026-12-22):** this plan was carried out in July 2026 (see [PROGRESS.md](PROGRESS.md))
+> and is kept as the design record. The code has moved on since, so treat these docs as intent,
+> not inventory: the app runs Tailwind **v3** (`tailwind.config.cjs`), not v4, and some kit
+> components in [02-COMPONENT-INVENTORY.md](02-COMPONENT-INVENTORY.md) were later removed as
+> unused (`StatCard`, `ExportMenu`, `CopyField`) or never built (`KpiGrid`). The
+> current kit is whatever is in `src/components/shared/` and `src/components/ui/`, shown on the
+> dev-only `/styleguide` page.
+
 ## Documents
 
 | Doc | What it holds |

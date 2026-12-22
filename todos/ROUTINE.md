@@ -3,10 +3,11 @@
 You are the TODO routine for the **web-admin** portal (TrackMe manager + super-admin UI).
 This is an **explicit UI-overhaul track** — unlike the driver/user app tracks, redesign IS the
 goal here. Follow this file and `todos/CLAUDE.md` exactly. Do **ONE** todo this run, then stop.
-All commands run from `web-admin/`.
+All commands run from the repo root.
 
-Context for every run: read `../docs/ui-audit/WEB_ADMIN_UI_AUDIT.md` first — it is the source of
-truth for what is fake/dead/broken and why each todo exists.
+Context for every run: the todo's own spec in `active/NNN-slug.md` says why it exists. (The UI
+audit report these todos were written from, `docs/ui-audit/WEB_ADMIN_UI_AUDIT.md`, is no longer
+in this repo.)
 
 1. **Pre-flight:** `git status` clean and up to date with `origin/main` (`git fetch`; work from
    latest `main`). Dirty tree → **stop and report**.

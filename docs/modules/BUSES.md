@@ -1,7 +1,7 @@
 # BUSES — Web Admin
 
-Manager-scoped vehicle (bus) fleet management: create/edit/delete-request, route assignment,
-driver assignment, and vehicle-account password reset.
+Manager-scoped vehicle (bus) fleet management: create/edit/delete-request, route assignment, and
+shuttle services (pairing a vehicle with a driver, service settings, the passenger enrollment key).
 
 **Status:** `SHIPPED`
 
@@ -15,7 +15,7 @@ Operations is the super-admin read/approve side across every manager.
 ## 1. Purpose
 
 Let a manager see, create, edit, and (via a super-admin-approved request) delete the vehicles in
-their own fleet, assign each to a route and driver, and reset a vehicle account's password. A
+their own fleet, assign each to a route, and pair it with a driver as a shuttle service. A
 manager's **first** vehicle is created immediately; every vehicle after that — and every deletion —
 goes through `ManagerVehicleRequest` and needs super-admin approval (see
 [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md)).
@@ -25,7 +25,9 @@ goes through `ManagerVehicleRequest` and needs super-admin approval (see
 | File | Responsibility |
 |---|---|
 | `src/pages/ManagerVehiclesPage.jsx` | The page: fleet table, single-step create dialog (vehicle only, no driver fields), edit dialog, delete-request `ConfirmDialog`. |
-| `src/hooks/use-vehicles.js` | `useManagerVehicles`, `useManagerAssignableRoutes`, `useManagerRequests`, `useCreateManagerVehicle`, `useUpdateManagerVehicle`, `useRequestDeleteVehicle`, `useResetVehicleAccountPassword`. |
+| `src/hooks/use-vehicles.js` | `useManagerVehicles`, `useManagerAssignableRoutes`, `useManagerRequests`, `useCreateManagerVehicle`, `useUpdateManagerVehicle`, `useRequestDeleteVehicle`. |
+| `src/pages/VehicleAssignment.jsx` | The shuttle-service dialog (§5b), opened from Vehicles and from Drivers by the `?service=`, `?vehicle=` or `?driver=` query param. |
+| `src/hooks/use-shuttles.js` | `useManagerShuttles`, `useUpdateShuttle`, `useAssignShuttle`, `useShuttleEnrollmentKey`, `useRotateShuttleKey`, `useRevertShuttleKey`. |
 | `src/lib/serviceTypes.js` | Shared `SERVICE_TYPES` constant (also used by RoutesPage — issue #19). |
 | `src/components/shared/organization-picker.jsx` | Category (None, School, University, Office), then an organization, with "Create new…" inline when the page passes `onCreate`. Shows the service type the choice gives. Used here and on Operations. |
 | `src/lib/organization-choice.js` | `ORG_CATEGORIES`, `categoryLabel`, `serviceTypeForCategory`, `organizationError` for the picker and its forms. |
@@ -51,13 +53,17 @@ pending-deletion badge (§5) stay in sync without a manual refetch.
 | Kind | Name | Notes |
 |---|---|---|
 | REST | `GET /api/manager/vehicles` | The manager's own fleet. Each item carries `routeName` (string or `null`), resolved server-side from `routeId` — added for issue #18, see §5. |
-| REST | `GET /api/manager/vehicles/:vehicleId` | Single vehicle (used by `useManagerVehicle`, not this page directly). |
 | REST | `PUT /api/manager/vehicles/:vehicleId` | Update (edit dialog). |
 | REST | `POST /api/manager/vehicle-accounts` | Create. First vehicle for the manager creates outright (`data.vehicle` in the response); every subsequent one creates a pending `ManagerVehicleRequest` instead — same endpoint, response shape tells you which happened. |
 | REST | `POST /api/manager/vehicles/:vehicleId/delete-request` | Always a request, never an immediate delete — 409s if a PENDING `DELETE_VEHICLE` request already exists for that vehicle. |
 | REST | `GET /api/manager/requests` | Every `ManagerVehicleRequest` for this manager, any type/status — this page filters it client-side to `type === 'DELETE_VEHICLE' && status === 'PENDING'` for the pending-deletion badge. |
 | REST | `GET /api/manager/routes` | Assignable routes for the create/edit route pickers. |
-| REST | `PATCH /api/manager/vehicle-accounts/:vehicleId/reset-password` | Vehicle-account password reset. |
+| REST | `GET /api/manager/shuttles` | The manager's shuttle services (vehicle + driver + settings), plus `assignmentEnabled` (the backend's feature gate). |
+| REST | `PUT /api/manager/vehicles/:vehicleId/assignment` | First pairing of a spare vehicle with a driver (creates the service; sends `enrollmentMode`). |
+| REST | `PUT /api/manager/shuttles/:id/assignment` | Change or swap a service's vehicle/driver; carries `expectedVersions` so a stale view is refused. |
+| REST | `PATCH /api/manager/shuttles/:id` | Service settings: name, organization, route, enrollment mode, status; carries `expectedVersion`. |
+| REST | `GET /api/manager/shuttles/:id/enrollment-key` | Reveal the service's passenger enrollment key (not audit-logged). |
+| REST | `POST /api/manager/shuttles/:id/enrollment-key/rotate` / `revert` | Replace the key (old one stops working; response carries `canRevert`) / undo the last replacement. |
 
 Backend side: [`BUSES.md`](../../../backend/docs/modules/BUSES.md) (vehicle CRUD),
 [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md) (`ManagerVehicleRequest` approval flow).
@@ -102,8 +108,34 @@ Backend side: [`BUSES.md`](../../../backend/docs/modules/BUSES.md) (vehicle CRUD
   different service: "Change the route first."
 - **Both route lists show only routes of the vehicle's service** (`routesForService`), so a school
   vehicle is never offered a public route the backend would refuse.
-- **Drivers are not created here, and the Drivers page creates no vehicles.** Its vehicle field is a
-  list of this fleet ([`ACCOUNTS.md`](ACCOUNTS.md)).
+- **Drivers are not created here, and the Drivers page creates no vehicles.** A driver starts
+  unassigned ([`ACCOUNTS.md`](ACCOUNTS.md)); the vehicle and driver are paired in the shuttle-service
+  dialog (§5b).
+
+## 5b. Shuttle services: assignment and enrollment key (2026-12-20)
+
+A **service** is one vehicle plus one driver with its own settings and passenger enrollment key.
+`VehicleAssignment.jsx` is a full-height dialog driven by the URL: `?service=<id>` shows a service,
+`?vehicle=<id>` / `?driver=<id>` open the service that vehicle or driver is on, or a first
+assignment when they are on none. Both the Vehicles and Drivers pages render it.
+
+- **Overview:** status (Ready, Paused, Needs vehicle, Needs driver), vehicle, driver, route,
+  "View passengers" (links to `/manager/requests?status=ACTIVE&shuttle=<id>`), the enrollment mode
+  (Automatic or Manager approval) and the enrollment key.
+- **Assignment:** each vehicle/driver option says why it is unavailable (Migration required,
+  Disabled, In maintenance, Too few seats, On live journey, or the service it is on). Moving an
+  occupied vehicle or driver shows the other affected service and is sent as a swap with both
+  services' `assignmentVersion`s. Nothing can change while the backend's `assignmentEnabled` gate is
+  closed, while offline, or while an affected vehicle is on a live journey.
+- **Enrollment key (`ShuttleKey`):** hidden until Show key; then Copy, Replace key (behind a
+  warning that the old key stops working) and Restore previous key when `canRevert`. The reveal is a
+  cached `useQuery` (`staleTime: Infinity`, 15-minute `gcTime`, `qk.shuttles.enrollmentKey(id)`);
+  rotate/revert write their result into that key with `setQueryData`. The key is a credential, so
+  `isCredentialQueryKey` in `src/lib/queryClient.js` keeps it out of the localStorage persister.
+- Every assignment or settings change invalidates shuttles, vehicles, drivers, enrollment requests
+  and the manager dashboard together (`useRefreshAssignments` in `use-shuttles.js`).
+- `/manager/shuttles` (the old standalone page) redirects to `/manager/vehicles`, keeping its query
+  string (`LegacyFleetLink` in `App.jsx`).
 
 ## 6. Known gotchas
 
@@ -132,8 +164,7 @@ Backend side: [`BUSES.md`](../../../backend/docs/modules/BUSES.md) (vehicle CRUD
 1-hour `staleTime` (reference data, refetched far more often than it changes). Offline:
 
 - The `DataTable` shows cached rows under an amber strip, or a calm `OfflineCard` if nothing is
-  cached — not the red `ErrorState`. Stat cards render `stale`/`asOf` (they're computed from the
-  cached array, no extra fetch); a `StaleChip` sits by the table.
+  cached — not the red `ErrorState`. A `StaleChip` sits by the table.
 - Add Vehicle, the create wizard's submit, Edit, and the delete-request confirm all gate on
   `!isOnline`; the wizard shows a "your entries are kept — reconnect to submit" note. Nothing is
   queued (a vehicle create/delete needs a visible approval result).
@@ -144,6 +175,9 @@ Backend side: [`BUSES.md`](../../../backend/docs/modules/BUSES.md) (vehicle CRUD
 |---|---|---|
 | Unit | `src/components/shared/__tests__/organization-picker.test.jsx` | the picker: None by default, a category change clears the organization, no Create new without `onCreate`, name required, add failure shown, Cancel. |
 | Unit | `src/pages/__tests__/ManagerVehiclesPage.test.jsx` | create dialog (route modes, plate validation, no Vehicle ID or Service Type, organization payload, routes filtered by service, adding an organization inline), edit dialog (organization prefill, None clears it) (validated route dropdown), delete-request flow incl. failure-preserves-reason (issue #48) and the pending-deletion badge (issue #66), route/vehicle table columns (issue #67). |
+| Unit | `src/pages/__tests__/VehicleAssignment.test.jsx` | passenger links kept visible for empty services; an occupied move shows the affected service and sends both versions; actions disabled until the feature gate opens; a live change blocked; a legacy pairing blocks both sides; pairing a spare vehicle with a driver sets the enrollment policy. The key controls have no RTL test yet. |
+| Unit | `src/hooks/__tests__/use-service-keys.test.jsx` | the key reveal is a cached query (fires only when enabled, served from cache, one entry per service); rotate/revert write into `qk.shuttles.enrollmentKey(id)`. |
+| Unit | `src/lib/__tests__/queryClient.test.js` | the service enrollment key is never persisted to disk. |
 | e2e (Playwright) | `e2e/cross-role-onboarding.spec.ts` | a freshly-created manager's first vehicle, created via `routeMode: CUSTOM`, comes back outright (`data.vehicle`) rather than as a pending super-admin request — the create-first-vehicle-directly branch of `POST /api/manager/vehicle-accounts` (issue #28). |
 
 ## 8. Change protocol

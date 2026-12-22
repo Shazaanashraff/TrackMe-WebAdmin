@@ -60,7 +60,7 @@ row in [`../TESTING_GUIDE.md`](../TESTING_GUIDE.md).
 npm run lint
 npm test
 npm run test:e2e
-npm run build      # dist/ is committed — a stale build ships old code
+npm run build      # CI runs lint + build on every push
 ```
 - Append a [`../CHANGES.md`](../CHANGES.md) entry.
 - Push. The pre-push check ([`../../scripts/check-docs.mjs`](../../scripts/check-docs.mjs)) warns

@@ -9,14 +9,6 @@ export function useManagerVehicles() {
   });
 }
 
-export function useManagerVehicle(vehicleId) {
-  return useQuery({
-    queryKey: qk.vehicles.byId(vehicleId),
-    queryFn: () => adminApi.getManagerVehicleById(vehicleId),
-    enabled: Boolean(vehicleId),
-  });
-}
-
 // The routes a manager can assign a vehicle to barely change — an hour of
 // staleness here is fine and saves refetching the dropdown on every dialog
 // open. Route mutations invalidate qk.systemRoutes.all(), not this key, but
@@ -81,11 +73,5 @@ export function useRequestDeleteVehicle() {
       queryClient.invalidateQueries({ queryKey: qk.vehicles.all() });
       queryClient.invalidateQueries({ queryKey: qk.vehicles.managerRequests() });
     },
-  });
-}
-
-export function useResetVehicleAccountPassword() {
-  return useMutation({
-    mutationFn: ({ vehicleId, payload }) => adminApi.resetManagerVehicleAccountPassword(vehicleId, payload),
   });
 }

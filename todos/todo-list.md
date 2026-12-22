@@ -1,7 +1,8 @@
 # Web-Admin UI-Overhaul TODO Backlog
 
-Drives the complete UI overhaul of the manager + super-admin portals. Every item traces to a
-finding in `../docs/ui-audit/WEB_ADMIN_UI_AUDIT.md`. Spec in `active/NNN-slug.md`.
+Drives the complete UI overhaul of the manager + super-admin portals. Every item traced to a
+finding in a UI audit report (`docs/ui-audit/WEB_ADMIN_UI_AUDIT.md`) that is no longer in this repo.
+Open specs are in `active/NNN-slug.md`; closed ones in `complete/`.
 
 Pick order: **P1 → P2 → P3**, then lowest number, among unchecked, not-in-flight, not-blocked
 rows whose `Dep` are all `[x]`. Tick `[x]` + `done: DATE <sha>` on close-out.

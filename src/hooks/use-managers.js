@@ -55,14 +55,3 @@ export function useResetManagerPassword() {
     mutationFn: ({ managerId, payload }) => adminApi.resetManagerPassword(managerId, payload),
   });
 }
-
-export function useAssignVehiclesToManager() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ managerId, vehicleIds }) => adminApi.assignVehiclesToManager(managerId, vehicleIds),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: qk.managers.all() });
-      queryClient.invalidateQueries({ queryKey: qk.vehicles.all() });
-    },
-  });
-}

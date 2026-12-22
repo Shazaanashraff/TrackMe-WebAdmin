@@ -2,13 +2,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/api';
 import { qk } from '@/lib/queryKeys';
 
-export function useAppReleases() {
-  return useQuery({
-    queryKey: qk.appReleases.list(),
-    queryFn: () => adminApi.getAppReleases(),
-  });
-}
-
 export function useAppReleaseHistory(app) {
   return useQuery({
     queryKey: qk.appReleases.history(app),

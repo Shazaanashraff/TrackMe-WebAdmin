@@ -3,12 +3,11 @@
 Which layer to write, how to run it, and where to register it. This stack is **Vitest + Playwright**
 — not Jest, and there is no Maestro here.
 
-Authoritative plans: [`../TEST_PLAN_UNIT.md`](../TEST_PLAN_UNIT.md),
-[`../TEST_PLAN_INTEGRATION.md`](../TEST_PLAN_INTEGRATION.md),
-[`../TEST_PLAN_E2E.md`](../TEST_PLAN_E2E.md), the strategy docs in
-[`../testing/README.md`](../testing/README.md), traceability in
+Traceability (the source of truth for what is covered) lives in
 [`../TESTING_GUIDE.md`](../TESTING_GUIDE.md), triggers in
-[`../QA_UPDATE_TRIGGERS.md`](../QA_UPDATE_TRIGGERS.md).
+[`../QA_UPDATE_TRIGGERS.md`](../QA_UPDATE_TRIGGERS.md). The Playwright specs are listed in
+[`../TEST_PLAN_E2E.md`](../TEST_PLAN_E2E.md); backend-owned integration coverage is pointed to by
+[`../TEST_PLAN_INTEGRATION.md`](../TEST_PLAN_INTEGRATION.md).
 
 **Policy:** no untested code. For this app that includes **role scoping** — assert that a manager
 view doesn't render another manager's resources.
@@ -17,7 +16,7 @@ view doesn't render another manager's resources.
 
 | If you changed… | Write a… |
 |---|---|
-| a pure helper (`lib/formatCurrency`, `lib/polyline`, `lib/authSession`) | **Vitest unit** test |
+| a pure helper (`lib/polyline`, `lib/number-plate`, `lib/authSession`) | **Vitest unit** test |
 | a hook's query key, cache policy, or invalidation (`hooks/use-*.js`) | **Vitest** test with a `QueryClientProvider` wrapper |
 | a component's render/interaction (`components/`, `layout/`) | **Vitest + Testing Library** |
 | a page's data wiring or empty/error states (`pages/`) | **Vitest** with `api.js` mocked |
@@ -32,9 +31,9 @@ npm run test:watch # vitest
 npm run test:e2e   # playwright
 ```
 
-Test setup lives in `src/test/`. Existing suites to copy the pattern from: `src/lib/__tests__/`,
+Test setup lives in `src/test/setup.js`. Existing suites to copy the pattern from: `src/lib/__tests__/`,
 `src/hooks/__tests__/`, `src/components/__tests__/`, `src/pages/__tests__/`,
-`src/layout/__tests__/`, `src/theme/__tests__/`.
+`src/layout/__tests__/`, `src/theme/__tests__/`, `src/pages/landing/__tests__/`.
 
 ## Unit / component recipe
 
@@ -48,7 +47,7 @@ Test setup lives in `src/test/`. Existing suites to copy the pattern from: `src/
 
 ## Playwright recipe
 
-Specs live alongside the `e2e/` config. Drive real navigation and assert on visible text/roles
+Specs live in `e2e/` (config: `playwright.config.ts`; shared mocks in `e2e/helpers.ts`). Drive real navigation and assert on visible text/roles
 rather than internal state. Keep one journey per spec.
 
 ---
@@ -56,5 +55,5 @@ rather than internal state. Keep one journey per spec.
 ## Register it (don't skip)
 
 1. Add the row in [`../TESTING_GUIDE.md`](../TESTING_GUIDE.md): behaviour ↔ file ↔ layer ↔ trigger.
-2. Add new coverage areas to the matching `TEST_PLAN_*` doc.
+2. A new Playwright spec also gets a line in [`../TEST_PLAN_E2E.md`](../TEST_PLAN_E2E.md).
 3. Keep `lint`, `test`, `test:e2e`, and `build` green before marking work done.
