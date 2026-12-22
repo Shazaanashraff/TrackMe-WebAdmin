@@ -18,7 +18,7 @@ Let a manager see, create, edit, and (via a super-admin-approved request) delete
 their own fleet, assign each to a route, and pair it with a driver as a shuttle service. A
 manager's **first** vehicle is created immediately; every vehicle after that — and every deletion —
 goes through `ManagerVehicleRequest` and needs super-admin approval (see
-[`ADMIN.md`](../../../backend/docs/modules/ADMIN.md)).
+[`ADMIN.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/ADMIN.md)).
 
 ## 2. Key files
 
@@ -58,6 +58,7 @@ pending-deletion badge (§5) stay in sync without a manual refetch.
 | REST | `POST /api/manager/vehicles/:vehicleId/delete-request` | Always a request, never an immediate delete — 409s if a PENDING `DELETE_VEHICLE` request already exists for that vehicle. |
 | REST | `GET /api/manager/requests` | Every `ManagerVehicleRequest` for this manager, any type/status — this page filters it client-side to `type === 'DELETE_VEHICLE' && status === 'PENDING'` for the pending-deletion badge. |
 | REST | `GET /api/manager/routes` | Assignable routes for the create/edit route pickers. |
+| REST | `GET /api/manager/organizations?serviceType=` / `POST /api/manager/organizations` | The organization picker's list for a category (`useOrganizations` in `use-drivers.js`) and its inline "Create new…" (`useCreateOrganization`). |
 | REST | `GET /api/manager/shuttles` | The manager's shuttle services (vehicle + driver + settings), plus `assignmentEnabled` (the backend's feature gate). |
 | REST | `PUT /api/manager/vehicles/:vehicleId/assignment` | First pairing of a spare vehicle with a driver (creates the service; sends `enrollmentMode`). |
 | REST | `PUT /api/manager/shuttles/:id/assignment` | Change or swap a service's vehicle/driver; carries `expectedVersions` so a stale view is refused. |
@@ -65,8 +66,8 @@ pending-deletion badge (§5) stay in sync without a manual refetch.
 | REST | `GET /api/manager/shuttles/:id/enrollment-key` | Reveal the service's passenger enrollment key (not audit-logged). |
 | REST | `POST /api/manager/shuttles/:id/enrollment-key/rotate` / `revert` | Replace the key (old one stops working; response carries `canRevert`) / undo the last replacement. |
 
-Backend side: [`BUSES.md`](../../../backend/docs/modules/BUSES.md) (vehicle CRUD),
-[`ADMIN.md`](../../../backend/docs/modules/ADMIN.md) (`ManagerVehicleRequest` approval flow).
+Backend side: [`BUSES.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/BUSES.md) (vehicle CRUD),
+[`ADMIN.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/ADMIN.md) (`ManagerVehicleRequest` approval flow).
 
 ## 5. Not visible in the frontend
 
@@ -99,7 +100,7 @@ Backend side: [`BUSES.md`](../../../backend/docs/modules/BUSES.md) (vehicle CRUD
 
 - **The vehicle is the one place the organization is set.** Its service type follows from it on the
   server (the organization's category, Public with none) and its driver takes a copy
-  (backend `src/utils/vehicleOrganization.js`, see backend [`BUSES.md`](../../../backend/docs/modules/BUSES.md)).
+  (backend `src/utils/vehicleOrganization.js`, see backend [`BUSES.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/BUSES.md)).
 - **Add Vehicle asks for no Vehicle ID and no Service Type.** The ID is generated from the number
   plate (`VEH-<plate>-<4 chars>`); the dialog says so. The create body is the plate, name, type,
   route choice, and `organizationId` + `organizationCategory` only when one is picked.
@@ -184,7 +185,7 @@ assignment when they are on none. Both the Vehicles and Drivers pages render it.
 
 ## 8. Change protocol
 
-See [`_MODULE_TEMPLATE.md`](../guides/_MODULE_TEMPLATE.md). Role-scoped: any change needs a test
+See [`MODULE_TEMPLATE.md`](../processes/templates/MODULE_TEMPLATE.md). Role-scoped: any change needs a test
 proving a super-admin route/session cannot reach this page's manager-scoped data.
 
 

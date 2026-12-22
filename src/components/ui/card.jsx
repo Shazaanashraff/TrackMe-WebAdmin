@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 /**
  * Atlas panel: 12px radius, 1px rule, NO shadow. Depth is spent once — only the
  * shell cards (AppShell) and overlays carry `shadow-float`. Nested shadows are
- * the failure mode of this design language. See docs/redesign/01.
+ * the failure mode of this design language. See docs/design/DESIGN_LANGUAGE.md.
  */
 const Card = React.forwardRef(({ className, ...props }, ref) => (
   <div

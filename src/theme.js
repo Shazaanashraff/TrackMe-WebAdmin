@@ -5,7 +5,7 @@ import { createTheme } from '@mui/material/styles';
  *
  * Single source of truth for color/space/radius/shadow/type tokens. Pages should read these via
  * `theme.palette.*` / `theme.custom.*` and `sx` callbacks instead of hardcoding hex literals.
- * See docs/DESIGN_TOKENS.md for the token catalogue.
+ * See docs/design/DESIGN_TOKENS.md for the token catalogue.
  */
 
 const GRADIENT_PRIMARY = {

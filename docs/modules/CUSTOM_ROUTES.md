@@ -1,9 +1,11 @@
 # CUSTOM ROUTES - Web Admin
 
 Managers choose "Custom route" when adding a vehicle, watch the driver's first rides come in, and
-review and confirm the route built from them. Backend: [`backend CUSTOM_ROUTES.md`](../../../backend/docs/modules/CUSTOM_ROUTES.md).
+review and confirm the route built from them. Backend: [`backend CUSTOM_ROUTES.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/CUSTOM_ROUTES.md).
 
 **Status:** `SHIPPED` (manager only; super-admins do not see it). Replaces the v1 Route Approvals page removed in #23.
+
+**Role:** manager only (the manager `<Routes>` tree); the backend returns only the caller's own routes.
 
 **Consumed by:** `/manager/custom-routes`, the Vehicles page, the nav badge.
 
@@ -20,9 +22,9 @@ live to riders until the manager confirms.
 | File | Responsibility |
 |---|---|
 | `src/pages/ManagerCustomRoutesPage.jsx` | The list: route, vehicle/driver, status ("Recording - ride 3 of 5" / "Ready to review" / "Live"), rides, distance. Review and Re-record actions. |
-| `src/components/CustomRoutePreviewModal.jsx` | Review and confirm: map (thick line over a darker outline, stop markers, optional thin line per ride), stats, "rides differ" warning, name/from/to/fare, editable stops, Record more rides, Confirm. |
+| `src/components/CustomRoutePreviewModal.jsx` | Review and confirm: map (thick line over a darker outline, numbered stop pins, optional thin line per ride), stats, "rides differ" warning, name/from/to/fare, editable stops, Record more rides, Confirm. |
 | `src/lib/journey.js` | `journeyLabel(route)`: "Pickup" / "Drop" for a shuttle that runs both journeys; null for a single-route vehicle (the backend tags every route PICKUP, so a lone one is not labelled). |
-| `src/hooks/use-custom-routes.js` | List (polled every 30 s), detail, pending count (nav badge), confirm / record-more / re-record mutations. |
+| `src/hooks/use-custom-routes.js` | `useCustomRoutes(status)` (polled every 30 s), `useCustomRoute(routeId)`, `useCustomRoutePendingCount` (nav badge), `useConfirmCustomRoute` / `useRecordMoreRides` / `useReRecordCustomRoute`. |
 | `src/pages/ManagerVehiclesPage.jsx` | The "Custom route (driver records)" option at creation; the route column shows "Custom route - recording n of N" / "ready to review" until the route is live. |
 | `src/layout/AppShell.jsx` | "Custom routes" nav item with a pending-review count (managers only). |
 | `src/api.js`, `src/lib/queryKeys.js`, `src/lib/map-tokens.js` | `adminApi` calls, `qk.customRoutes.*`, line/outline/ride colours. |
@@ -54,6 +56,11 @@ live to riders until the manager confirms.
 
 - The placeholder name `Recording…` is never shown as a real name (the list says "Not named yet"; the modal starts empty).
 - The map uses Leaflet + OpenStreetMap tiles and `lib/polyline.js` to decode the server's encoded polylines.
+- The map waits for the route ("Loading the route…"), then fits it about 0.2 s after the dialog opens
+  (`FitRoute` re-measures the map once the dialog's zoom-in animation has settled; it used to open on
+  central Sri Lanka). Stop pins are numbered `divIcon`s drawn in the page to match the stop list, so
+  no marker image is loaded from a CDN.
+- A live route being re-recorded keeps its name in the list and reads "Live · re-recording".
 - A manager only ever receives their own routes; another manager's id is a 404 from the backend.
 
 ## 6. Gotchas
@@ -64,7 +71,7 @@ live to riders until the manager confirms.
 
 ## 7. Tests
 
-See [`TESTING_GUIDE.md`](../TESTING_GUIDE.md) "Custom routes": `CustomRoutePreviewModal.test.jsx`,
+See [`TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md) "Custom routes": `CustomRoutePreviewModal.test.jsx`,
 `ManagerCustomRoutesPage.test.jsx`, `use-custom-routes.test.jsx`, `ManagerVehiclesPage.test.jsx`,
 `AppShell.test.jsx`, and `e2e/custom-routes.spec.ts`.
 
@@ -72,4 +79,4 @@ See [`TESTING_GUIDE.md`](../TESTING_GUIDE.md) "Custom routes": `CustomRoutePrevi
 
 1. Run the tests above green. 2. Keep HTTP in `src/api.js`. 3. Add tests for every changed state or action
 (including the failure and offline cases). 4. Update this doc + the TESTING_GUIDE rows + `CHANGES.md`.
-5. A contract change updates `backend/docs/modules/CUSTOM_ROUTES.md`.
+5. A contract change updates the backend's [`CUSTOM_ROUTES.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/CUSTOM_ROUTES.md).

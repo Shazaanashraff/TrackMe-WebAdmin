@@ -7,13 +7,9 @@ the audit log.
 
 **Role:** **super-admin.** This is not a manager surface.
 
-> ⚠️ The retired umbrella doc `docs/modules/web-admin/SHUTTLE_IMPLEMENTATION.md` (421 lines)
-> described this page as an **MUI fleet table** with `serviceType` filtering, a "Edit Bus" dialog
-> and `bookingEnabled` toggles. **That page no longer exists in that form** — Operations was
-> rewritten for the Atlas redesign and is now super-admin oversight built on Radix/shadcn shared
-> components. That doc was deliberately **not** mined into this one; carrying it forward would
-> have documented a UI that isn't there. Its still-true data invariants were preserved in
-> [`TRACKING.md`](TRACKING.md) §6 instead.
+> Operations was rewritten for the Atlas redesign as super-admin oversight. The old MUI fleet
+> table (service-type filter, "Edit Bus" dialog, booking toggles) is gone; manager fleet work is
+> in [`BUSES.md`](BUSES.md).
 
 ---
 
@@ -47,13 +43,15 @@ All four go through `src/api.js` (`adminApi`). Query keys come from `qk.operatio
 
 | Kind | Name | Notes |
 |---|---|---|
-| REST | `getOperationsOverview()` | Per-manager aggregates for the manager overview table. |
-| REST | `getOperationManagerDetail(managerId)` | Per-manager drill-down; query disabled until a manager is selected. |
-| REST | `getPendingVehicleRequests(params)` | Manager vehicle requests (create / delete) filtered by status (`ManagerVehicleRequest` on the backend). |
+| REST | `getOperationsOverview()` | `GET /api/super-admin/operations` — per-manager aggregates for the manager overview table. |
+| REST | `getOperationManagerDetail(managerId)` | `GET /api/super-admin/operations/:managerId` — per-manager drill-down; query disabled until a manager is selected. |
+| REST | `getPendingVehicleRequests(params)` | `GET /api/super-admin/vehicle-requests?…` — manager vehicle requests (create / delete) filtered by status (`ManagerVehicleRequest` on the backend). |
 | REST | `reviewVehicleRequest(requestId, payload)` | Approve or reject one request (`PATCH /api/super-admin/vehicle-requests/:id/review`). |
-| REST | `getAuditLogs(params)` | Privileged-action log (`ManagerAuditLog` on the backend). |
+| REST | `getAuditLogs(params)` | `GET /api/super-admin/audit-logs?…` — privileged-action log (`ManagerAuditLog` on the backend). |
+| REST | `updateVehicle(vehicleId, payload)` | `PUT /api/vehicle/:vehicleId` `{ organizationId }` — the vehicle Edit dialog (see §6). |
+| REST | `getOrganizations()` | `GET /api/super-admin/organizations` — the Edit dialog's organization list, fetched only while it is open. |
 
-Backend side: [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md).
+Backend side: [`ADMIN.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/ADMIN.md).
 
 ## 5. Not visible in the frontend
 
@@ -109,8 +107,8 @@ Backend side: [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md).
 
 - **Super-admin only.** Don't reuse these hooks on a manager page — a manager must not see
   system-wide aggregates or other managers' data.
-- The old `serviceType` / `bookingEnabled` fleet controls this page used to own now belong to bus
-  management. Look in [`BUSES.md`](BUSES.md), not here.
+- Fleet controls a manager owns (vehicle settings, shuttle services) live in [`BUSES.md`](BUSES.md),
+  not here. Seat booking no longer exists anywhere in Track Me.
 - **The vehicle Edit dialog sets the organization, not a service type** (2026-12-11). It uses the
   shared `OrganizationPicker` without "Create new", fed by `useOrganizations` from
   `use-enrollment-schema` (every organization, fetched only while the dialog is open, filtered by
@@ -143,5 +141,5 @@ The four sections (overview, manager detail, pending requests, audit log) fail i
 
 ## 8. Change protocol
 
-See [`_MODULE_TEMPLATE.md`](../guides/_MODULE_TEMPLATE.md). Role-scoped: any change needs a test
+See [`MODULE_TEMPLATE.md`](../processes/templates/MODULE_TEMPLATE.md). Role-scoped: any change needs a test
 proving a manager cannot reach it.

@@ -1,11 +1,13 @@
 # DEVELOPER_MODE — TrackMe Admin Portal
 
-**Status:** `SHIPPED` — Phase 1. Dev-only sandbox toggle + auto-generated test catalog + local
-test runner, gated behind `import.meta.env.DEV`. See
-[`../../../DEVELOPER_MODE_PLAN.md`](../../../DEVELOPER_MODE_PLAN.md) for the full design and its
-"Locked decisions" table.
+**Status:** `SHIPPED` (sandbox toggle) · `SHIPPED-REGRESSION` (catalog and runner) — dev-only,
+gated behind `import.meta.env.DEV`. The sandbox toggle works against the backend's sandbox
+process. The test catalog and run buttons need the **devkit runner** (`tools/devkit/`) and its
+design doc (`DEVELOPER_MODE_PLAN.md`), which lived at the root of the old combined repository and
+are **not** in any of the four Track Me repos. Without the runner those two panels show "Could not
+reach the devkit runner"; everything else on the page works.
 
-**Serves:** super-admin only (nav entry lives in `SUPER_ADMIN_NAV`).
+**Role:** super-admin only (nav entry lives in `SUPER_ADMIN_NAV`), dev build only.
 
 ---
 
@@ -29,7 +31,7 @@ are all compiled out when `import.meta.env.DEV` is false.
 | `src/layout/SandboxBanner.jsx` | Persistent banner shown inside `AppShell` whenever sandbox mode is active. |
 | `src/layout/AppShell.jsx` | `SUPER_ADMIN_NAV` gains the Developer entry, spread in only when `import.meta.env.DEV`. |
 | `src/App.jsx` | `/developer` route, same `import.meta.env.DEV` guard pattern as `/styleguide`. |
-| `tools/devkit/` (umbrella root) | Not part of this repo, but is what this page talks to — see the plan's architecture diagram. |
+| `tools/devkit/` (old combined repo) | The local runner this page talks to. Not part of this repo or any of the four Track Me repos. |
 
 ## 3. Data flow
 
@@ -69,14 +71,14 @@ called fresh on every request rather than cached.
   "dev-only by construction, not by configuration").
 - `setApiMode` calls `queryClient.clear()` on every flip. Without it, TanStack Query would keep
   serving cached primary-backend data while the badge already says sandbox.
-- The devkit runner enforces its own safety rails independently of this page (loopback bind,
-  `NODE_ENV=production` refusal, catalog-id-only `spawn`) — see `tools/devkit/README.md`. This
-  page has no way to make an unsafe request even if compromised; the allowlist lives server-side.
+- The devkit runner enforced its own safety rails independently of this page (loopback bind,
+  `NODE_ENV=production` refusal, catalog-id-only `spawn`). This page has no way to make an unsafe
+  request even if compromised; the allowlist lives in the runner.
 
 ## 6. Known gotchas / regressions
 
-- The catalog and runner are a **separate local process** (`npm run devkit` from the repo root).
-  If it isn't running, `CatalogPanel`/`GapReportPanel` show "Could not reach the devkit runner" —
+- The catalog and runner are a **separate local process** that is not in this repo (it was
+  `npm run devkit` at the root of the old combined repository). If it isn't running, `CatalogPanel`/`GapReportPanel` show "Could not reach the devkit runner" —
   this is expected, not a bug, and the page still renders everything else.
 - The sandbox backend (`backend`'s `npm run dev:sandbox`) is started by hand — this page never
   spawns it. If the toggle says sandbox but `/health` reports `primary` (or is unreachable), the
@@ -90,8 +92,8 @@ called fresh on every request rather than cached.
 | Unit | `src/__tests__/api.auth.test.js` | two added cases: a request goes to `:5001` once sandbox is toggled on; a request stays on `:5000` outside `DEV` even with sandbox toggled on. |
 | RTL | `src/pages/__tests__/DeveloperPage.test.jsx` | toggle flips the mode and shows a mismatch warning when the server disagrees; `/health` badge reflects the server's own report; catalog renders grouped by module; a run streams SSE output and reports the exit code; reset-sandbox streams output; runner-unreachable shows an error state instead of crashing; gap report tab shows missing categories, not fabricated failures. |
 
-See [`ADDING_A_TEST.md`](../guides/ADDING_A_TEST.md) and the
-[`TESTING_GUIDE.md`](../TESTING_GUIDE.md) row.
+See [`ADDING_A_TEST.md`](../testing/ADDING_A_TEST.md) and the
+[`TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md) row.
 
 ## 8. Change protocol
 
@@ -102,7 +104,7 @@ Any change to this module must:
    collapse them into one shared flag without re-verifying the production-build grep.
 3. Add/adjust tests for every changed behaviour.
 4. Re-run green (`npm test`) and `npm run build` + grep for leaked strings if the gating changed.
-5. Update **this doc** + the [`TESTING_GUIDE.md`](../TESTING_GUIDE.md) row, and append a
+5. Update **this doc** + the [`TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md) row, and append a
    [`CHANGES.md`](../CHANGES.md) entry before pushing.
-6. If the catalog shape changed, update `tools/devkit/catalog/build-catalog.mjs` and regenerate
-   (`npm run devkit:catalog` from the repo root) in the same change.
+6. If the runner's catalog shape changes (wherever the runner now lives), update
+   `src/lib/devkit.js` and `DeveloperPage.jsx` in the same change.

@@ -1,5 +1,7 @@
 # Redesign Progress Tracker
 
+> **Historical:** part of the finished July 2026 "Atlas" redesign. Kept for the record; it may not match the code. The live design docs are in [`docs/design/`](../../design/README.md).
+
 > **CURRENT STATE:** CP 6.3 COMPLETE. All verification gates passed. 380 tests, 45 files — all green.
 > **NEXT ACTION:** Branch ready for PR / merge to main.
 

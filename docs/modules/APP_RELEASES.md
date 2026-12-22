@@ -98,8 +98,8 @@ from the public endpoint above instead of only reading the static `APP_LINKS` pl
 | Integration | `src/__tests__/App.test.jsx` | `/releases` reachable by a super-admin, `NotFound` for a manager |
 | Integration | `src/layout/__tests__/AppShell.test.jsx`, `src/layout/__tests__/Topbar.test.jsx` | "Releases" nav entry present for super-admin only; breadcrumb label |
 
-See [`ADDING_A_TEST.md`](../guides/ADDING_A_TEST.md) for how to add one, and the
-[`TESTING_GUIDE.md`](../TESTING_GUIDE.md) traceability row that must exist.
+See [`ADDING_A_TEST.md`](../testing/ADDING_A_TEST.md) for how to add one, and the
+[`TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md) traceability row that must exist.
 
 ## 8. Change protocol
 
@@ -109,5 +109,5 @@ Any change to this module must:
    `useAppDownloadLinks.js`'s deliberate, documented exception).
 3. Add/adjust tests for every changed behaviour (a change with no test is not done).
 4. Re-run green (`lint`, `test`, `build`).
-5. Update **this doc** + the [`TESTING_GUIDE.md`](../TESTING_GUIDE.md) row, and append a
+5. Update **this doc** + the [`TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md) row, and append a
    [`CHANGES.md`](../CHANGES.md) entry before pushing.

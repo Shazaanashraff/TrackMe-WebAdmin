@@ -1,5 +1,7 @@
 # 00 — Master Redesign Plan
 
+> **Historical:** part of the finished July 2026 "Atlas" redesign. Kept for the record; it may not match the code. The live design docs are in [`docs/design/`](../../design/README.md).
+
 > **Direction LOCKED 2026-07-16: 05 — ATLAS.** Petrol teal on a tinted canvas, with a
 > **floating shell** (inset rounded sidebar + content card). Chosen from five options —
 > see `design-options.html` (01 Refined Minimal / 02 Control Room / 03 The Line) and

@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { loginAsManager, mockManagerBackend, mockManagerPortalData } from './helpers';
 
 /**
- * Enforces docs/redesign/04-VERIFICATION-CHECKLIST.md section E for the manager
+ * Enforces docs/history/redesign/04-VERIFICATION-CHECKLIST.md section E for the manager
  * portal: every page free of horizontal overflow at a phone width, in both
  * themes. That item was signed off at CP 6.3 without ever being checked, and
  * the portal did clip content at 375px.

@@ -4,10 +4,10 @@ Which layer to write, how to run it, and where to register it. This stack is **V
 — not Jest, and there is no Maestro here.
 
 Traceability (the source of truth for what is covered) lives in
-[`../TESTING_GUIDE.md`](../TESTING_GUIDE.md), triggers in
-[`../QA_UPDATE_TRIGGERS.md`](../QA_UPDATE_TRIGGERS.md). The Playwright specs are listed in
-[`../TEST_PLAN_E2E.md`](../TEST_PLAN_E2E.md); backend-owned integration coverage is pointed to by
-[`../TEST_PLAN_INTEGRATION.md`](../TEST_PLAN_INTEGRATION.md).
+[`TESTING_GUIDE.md`](TESTING_GUIDE.md); every test folder, its command and whether CI runs it are
+in [`README.md`](README.md), including when a test must be updated. The Playwright specs are
+listed in [`TEST_PLAN_E2E.md`](TEST_PLAN_E2E.md); backend-owned integration coverage is pointed to
+by [`TEST_PLAN_INTEGRATION.md`](TEST_PLAN_INTEGRATION.md).
 
 **Policy:** no untested code. For this app that includes **role scoping** — assert that a manager
 view doesn't render another manager's resources.
@@ -54,6 +54,8 @@ rather than internal state. Keep one journey per spec.
 
 ## Register it (don't skip)
 
-1. Add the row in [`../TESTING_GUIDE.md`](../TESTING_GUIDE.md): behaviour ↔ file ↔ layer ↔ trigger.
-2. A new Playwright spec also gets a line in [`../TEST_PLAN_E2E.md`](../TEST_PLAN_E2E.md).
-3. Keep `lint`, `test`, `test:e2e`, and `build` green before marking work done.
+1. Add the row in [`TESTING_GUIDE.md`](TESTING_GUIDE.md): behaviour ↔ file ↔ layer ↔ trigger.
+2. A new Playwright spec also gets a line in [`TEST_PLAN_E2E.md`](TEST_PLAN_E2E.md).
+3. A new test folder, tool or command also gets a row in [`README.md`](README.md).
+4. Keep `lint`, `test`, `test:e2e`, and `build` green before marking work done. CI only runs
+   `lint` and `build`, so the tests are on you.

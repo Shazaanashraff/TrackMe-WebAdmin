@@ -7,6 +7,9 @@ for both roles. Email is read-only (no self-service change-email endpoint exists
 else on the old placeholder pages remains a documented "coming soon" list, not real functionality.
 Managers also get a **QR boarding** card: one switch per route they own (2026-10-08).
 
+**Role:** both, on separate pages — `SettingsPage` (`/settings`, super-admin tree) and
+`ManagerSettingsPage` (`/manager/settings`, manager tree). The QR switch is owner-only server-side.
+
 ---
 
 ## 1. Purpose
@@ -55,8 +58,8 @@ result is applied directly via `onUserUpdate`.
 
 | Kind | Name | Shape / notes |
 |---|---|---|
-| REST | `PUT /api/auth/profile` | `{ name }` → `{ success, data }`. Pre-existing, generic across every account role (`protect` only — no role middleware); web-admin only sends `name`, never `phoneNumber` (that field is rider-only). Backend: [`backend/docs/modules/AUTH.md`](../../../backend/docs/modules/AUTH.md). |
-| REST | `POST /api/auth/forgot-password/request-otp` (+ verify/reset) | Unchanged — reused as-is for the "Change password" entry point. See [`AUTH.md`](AUTH.md) / `backend/docs/modules/AUTH.md`. |
+| REST | `PUT /api/auth/profile` | `{ name }` → `{ success, data }`. Pre-existing, generic across every account role (`protect` only — no role middleware); web-admin only sends `name`, never `phoneNumber` (that field is rider-only). Backend: [`backend/docs/modules/AUTH.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/AUTH.md). |
+| REST | `POST /api/auth/forgot-password/request-otp` (+ verify/reset) | Unchanged — reused as-is for the "Change password" entry point. See [`AUTH.md`](AUTH.md) / the backend's [`AUTH.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/AUTH.md). |
 | REST | `GET /api/routes/:routeId` | Full route document, including `managerId` and `qrEnabled`, which `GET /api/manager/routes` leaves out. |
 | REST | `PATCH /api/manager/routes/:routeId/qr` | `{ qrEnabled }` → `{ success, data: { routeId, qrEnabled } }`. Owner only: another manager's or a public route answers 403. |
 | Storage | `admin-auth` (localStorage or sessionStorage, per `rememberMe`) | `auth.user.name` is updated in place by `App.jsx`'s `updateStoredUser()` after a successful save — see `src/lib/authSession.js`. |
@@ -106,7 +109,7 @@ cross-repo coordination note beyond this doc itself.
 | Unit/RTL | `src/pages/__tests__/SettingsPage.test.jsx`, `src/pages/__tests__/ManagerSettingsPage.test.jsx` | each page wires `useOutletContext()` into the panel; "Coming soon" replaces the old "under development" copy; QR boarding shows a switch only for owned routes, set to their state, saves through the manager endpoint, stays put and toasts on failure, and says so when there are no owned routes |
 | E2E | `e2e/settings.spec.ts` | full mocked-backend flow for both roles: edit name → save → toast; manager flow also toggles QR boarding on an owned route (one PATCH with `{ qrEnabled: true }`) and confirms "Change password" reaches `/forgot-password` |
 
-See [`ADDING_A_TEST.md`](../guides/ADDING_A_TEST.md) and the [`TESTING_GUIDE.md`](../TESTING_GUIDE.md)
+See [`ADDING_A_TEST.md`](../testing/ADDING_A_TEST.md) and the [`TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md)
 "Settings" section.
 
 ## 7a. Offline behaviour (Offline & Caching Audit §7)
@@ -118,7 +121,7 @@ forgot-password flow) is unaffected.
 
 ## 8. Change protocol
 
-See [`_MODULE_TEMPLATE.md`](../guides/_MODULE_TEMPLATE.md). If a real email-change or
+See [`MODULE_TEMPLATE.md`](../processes/templates/MODULE_TEMPLATE.md). If a real email-change or
 authenticated password-change endpoint is ever added on the backend, this doc's §4 contracts table
 and §1 scope note both need updating in the same change, and the corresponding placeholder note in
 §5 should be removed rather than left stale.

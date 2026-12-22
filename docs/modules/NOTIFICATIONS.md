@@ -2,6 +2,9 @@
 
 **Status:** shipped 2026-10-25 on `feature/account-deletion-password` (passenger issues #58, #59).
 
+**Role:** manager only — the Topbar renders the bell for managers; the backend scopes
+`/api/notifications` to the caller's own Manager id.
+
 ## 1. Purpose
 
 A bell in the manager's Topbar that lists the manager's own notices and counts the unread ones.
@@ -39,7 +42,7 @@ Both update the cache first and refetch after.
   to the caller's own Manager id (`notificationController.resolveScopedUserIds`).
 - Row shape used: `{ _id, type, title, message, isRead, createdAt }`.
 - Socket: `notification:new` `{ notificationId, type, title, studentId, createdAt }`, see
-  `backend/docs/modules/NOTIFICATIONS.md`.
+  the backend's [`NOTIFICATIONS.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/NOTIFICATIONS.md).
 - No local storage.
 
 ## 5. Not visible in the frontend

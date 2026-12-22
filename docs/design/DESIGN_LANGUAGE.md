@@ -1,7 +1,12 @@
-# 01 — Design Language — **ATLAS** (LOCKED 2026-07-16)
+# Design Language — **ATLAS** (LOCKED 2026-07-16)
 
-Chosen by the user on 2026-07-16 from five directions (see `design-options.html` and
-`design-options-2.html`; direction **05 — Atlas**).
+> The live design language of the portal. The token *values* live in `src/index.css` and
+> `tailwind.config.cjs`; the dev-only `/styleguide` page shows the kit. Where this doc and the code
+> disagree, the code wins — fix this doc. Note the app runs Tailwind **v3**, not v4.
+
+Chosen by the user on 2026-07-16 from five directions (see
+[`design-options.html`](../history/redesign/design-options.html) and
+[`design-options-2.html`](../history/redesign/design-options-2.html); direction **05 — Atlas**).
 
 POV: **Premium calm.** Conventional to operate, considered to look at. The register is
 Linear/Stripe restraint plus one structural idea — **the shell floats**. Nothing about the

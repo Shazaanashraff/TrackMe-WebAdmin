@@ -3,16 +3,16 @@
 The one loop for shipping a feature or behaviour change here, so that **every feature lands with
 a doc, tests, and a change-log entry**.
 
-> Prerequisite reading: the [module doc](../modules/) for the area you're touching, plus
-> [`../DESIGN_TOKENS.md`](../DESIGN_TOKENS.md) and [`../redesign/README.md`](../redesign/README.md)
-> if you're adding UI.
+> Prerequisite reading: the [module doc](../modules/) for the area you're touching,
+> [`../overview/ARCHITECTURE.md`](../overview/ARCHITECTURE.md), and
+> [`../design/README.md`](../design/README.md) if you're adding UI.
 
 ---
 
 ## 0. Orient
 
 - Find the module via [`CLAUDE.md`](../../CLAUDE.md) → "Where to look". New module? Copy
-  [`_MODULE_TEMPLATE.md`](_MODULE_TEMPLATE.md) → `docs/modules/<NAME>.md` and sketch §1–4 first.
+  [`templates/MODULE_TEMPLATE.md`](templates/MODULE_TEMPLATE.md) → `docs/modules/<NAME>.md` and sketch §1–4 first.
 - Note **which role** the feature is for — manager, super-admin, or both. That decision drives
   routing, nav, and every test you'll write.
 - Baseline green: `npm test`.
@@ -43,16 +43,19 @@ a doc, tests, and a change-log entry**.
 
 ## 3. Test every changed behaviour
 
-Follow [`ADDING_A_TEST.md`](ADDING_A_TEST.md): Vitest for helpers/hooks/components/pages,
+Follow [`ADDING_A_TEST.md`](../testing/ADDING_A_TEST.md): Vitest for helpers/hooks/components/pages,
 Playwright for journeys, **and a test per role** for anything role-scoped. Add the traceability
-row in [`../TESTING_GUIDE.md`](../TESTING_GUIDE.md).
+row in [`../testing/TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md).
 
 ## 4. Update the docs
 
+Follow [`DOCS_RULES.md`](DOCS_RULES.md). In short:
+
 - The module doc (`docs/modules/<NAME>.md`): key files, contracts, gotchas, **Status**.
-- New module? Add it to [`CLAUDE.md`](../../CLAUDE.md) and [`../README.md`](../README.md).
+- New module? Add it to [`CLAUDE.md`](../../CLAUDE.md), [`../README.md`](../README.md) and the
+  `MODULES` map in `scripts/check-docs.mjs`.
 - Changed a backend contract? Update the matching
-  [`backend/docs/modules/*.md`](../../../backend/docs/modules/) in the same change.
+  [`backend/docs/modules/*.md`](https://github.com/Shazaanashraff/TrackMe-backend/tree/main/docs/modules) in the same change.
 
 ## 5. Green gate + log + push
 
@@ -60,8 +63,9 @@ row in [`../TESTING_GUIDE.md`](../TESTING_GUIDE.md).
 npm run lint
 npm test
 npm run test:e2e
-npm run build      # CI runs lint + build on every push
+npm run build      # CI runs lint + build on every push (not the tests)
 ```
+- Open the PR as described in [`BRANCHING_AND_PRS.md`](BRANCHING_AND_PRS.md).
 - Append a [`../CHANGES.md`](../CHANGES.md) entry.
 - Push. The pre-push check ([`../../scripts/check-docs.mjs`](../../scripts/check-docs.mjs)) warns
   if `src/` changed without a `CHANGES.md` entry or the touched module's doc.

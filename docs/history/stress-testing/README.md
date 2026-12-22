@@ -1,5 +1,7 @@
 # Stress Testing (Web-Admin Scope)
 
+> **Historical:** a stress-testing plan that was never carried out (no load scripts exist). Kept for the record; it may not match the code.
+
 ## Purpose
 This folder defines how to stress test the web-admin API usage patterns so the team can validate runtime stability, latency, and failure behavior under heavy load.
 

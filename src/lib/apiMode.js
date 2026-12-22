@@ -1,6 +1,6 @@
 import { queryClient } from './queryClient';
 
-// Developer Mode's sandbox/primary toggle. See DEVELOPER_MODE_PLAN.md and
+// Developer Mode's sandbox/primary toggle. See
 // docs/modules/DEVELOPER_MODE.md — dev-only by construction, not by configuration:
 // getApiBaseUrl() returns the primary URL unconditionally when `import.meta.env.DEV`
 // is false, so a production build can never resolve to the sandbox backend even if

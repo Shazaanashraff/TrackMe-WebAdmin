@@ -1,5 +1,7 @@
 # web-admin Redesign — shadcn/ui Overhaul
 
+> **Historical:** part of the finished July 2026 "Atlas" redesign. Kept for the record; it may not match the code. The live design docs are in [`docs/design/`](../../design/README.md).
+
 Full visual + component rebuild of the manager and super-admin portals, modeled on the
 **Shabeer / Lanka Textiles** project (`S:\Shabeer`) — refined-minimal (Linear/Stripe register),
 Tailwind v4 semantic tokens, shadcn/ui primitives, a shared component kit, and first-class
@@ -20,11 +22,11 @@ loading / empty / error states on every page.
 | Doc | What it holds |
 |---|---|
 | [00-REDESIGN-PLAN.md](00-REDESIGN-PLAN.md) | Master plan: stack decisions, migration strategy, phases, checkpoints, todo-backlog mapping |
-| [01-DESIGN-LANGUAGE.md](01-DESIGN-LANGUAGE.md) | Tokens (light/dark), typography, spacing, icons, elevation, a11y rules |
+| [DESIGN_LANGUAGE.md](../../design/DESIGN_LANGUAGE.md) (was 01-DESIGN-LANGUAGE.md; moved to `docs/design/` because it is still the live spec) | Tokens (light/dark), typography, spacing, icons, elevation, a11y rules |
 | [02-COMPONENT-INVENTORY.md](02-COMPONENT-INVENTORY.md) | Every shadcn primitive + shared kit component + shell component, with props and states |
 | [03-PAGE-SPECS.md](03-PAGE-SPECS.md) | Per-page spec for all 12 pages: layout, data, skeleton, empty/error states, interactions |
 | [04-VERIFICATION-CHECKLIST.md](04-VERIFICATION-CHECKLIST.md) | Feature-parity + anti-hallucination checklist; the final code-review gate |
-| [PROGRESS.md](PROGRESS.md) | Live checkpoint tracker — update after every checkpoint |
+| [PROGRESS.md](PROGRESS.md) | The checkpoint tracker, closed at CP 6.3 |
 
 ## Rules that carry over unchanged
 

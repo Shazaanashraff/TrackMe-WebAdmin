@@ -18,6 +18,20 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-12-22 — Docs reorganised into overview / modules / processes / testing / design / history
+- **Branch:** claude/project-thread-2yu7g9
+- **Modules touched:** docs only — [AUTH](modules/AUTH.md), [DASHBOARD](modules/DASHBOARD.md), [TRACKING](modules/TRACKING.md), [CUSTOM_ROUTES](modules/CUSTOM_ROUTES.md), [ENROLLMENT_REQUESTS](modules/ENROLLMENT_REQUESTS.md), [DEVELOPER_MODE](modules/DEVELOPER_MODE.md), [OPERATIONS](modules/OPERATIONS.md), [BUSES](modules/BUSES.md), [ROUTES](modules/ROUTES.md) (written), new [APP_SHELL](modules/APP_SHELL.md) and [ENROLLMENT_FORM](modules/ENROLLMENT_FORM.md)
+- **What changed:**
+  - Moved (with `git mv`): `guides/` → `processes/` (template → `processes/templates/MODULE_TEMPLATE.md`, `ADDING_A_TEST.md` → `testing/`); `TESTING_GUIDE.md` and `TEST_PLAN_*.md` → `testing/`; `DESIGN_TOKENS.md` and the live design language → `design/`; the finished redesign plans and the never-run stress-test plan → `history/`, each with a "Historical:" note. `QA_UPDATE_TRIGGERS.md` was folded into `processes/DOCS_RULES.md` and `testing/README.md`, then deleted.
+  - New: `overview/ARCHITECTURE.md`, `overview/DATA_LAYER.md`, `processes/SETUP.md`, `processes/BRANCHING_AND_PRS.md`, `processes/DOCS_RULES.md`, `testing/README.md` (every test folder, commands, what CI runs), `design/README.md`; `docs/README.md` now lists every doc.
+  - Module docs checked against the code: DASHBOARD no longer claims the dashboards return bookings/reviews; TRACKING drops the Drivers-page Location column (removed 2026-12-20) and adds the fallback map, marker glide and van icon; AUTH documents that any unrefreshable 401 ends the session and clears the cache, and the `/enrollment-form` path; CUSTOM_ROUTES documents numbered stop pins and the fit-after-open map; ENROLLMENT_REQUESTS adds the remove (`DELETE`) contract; DEVELOPER_MODE says the devkit runner is not in this repo; ROUTES was a stub and is now written; APP_SHELL and ENROLLMENT_FORM had no doc.
+  - Cross-repo links are now full GitHub URLs; links to the backend's removed `PRIVATE_ROUTES.md` point at its `ADMIN.md`. `CLAUDE.md` map and rules updated ("Every change updates its docs"); `scripts/check-docs.mjs` module map and doc paths, the pre-push hook, the issue template, copilot instructions and code comments that named doc paths follow the new layout.
+- **Why:** the project owner asked for module-level docs in a proper folder structure, with processes, change logging and tests documented.
+- **Contract impact:** none.
+- **Tests:** none — docs and comments only. `npx vitest run` and `npm run lint` re-run green.
+- **Docs updated:** everything under `docs/`, `CLAUDE.md`, `README.md`, `CHANGELOG.md`.
+- **Follow-ups / known issues:** the Vercel deploy steps in `processes/RELEASING.md` are still unwritten; CI runs lint + build only, not the tests.
+
 ## 2026-12-22 — Manager walk-through: live map, sign-out, alerts and micro animations
 - **Branch:** claude/project-thread-x2nlcr
 - **Modules touched:** [TRACKING](modules/TRACKING.md), [AUTH](modules/AUTH.md), [CUSTOM_ROUTES](modules/CUSTOM_ROUTES.md), [BUSES](modules/BUSES.md), [DASHBOARD](modules/DASHBOARD.md)
@@ -695,7 +709,7 @@ when source under `src/` changed. One entry per session/PR is enough.
   manager nav does not offer the Enrollment form while super-admin still does; four roster
   filter cases.
 - **Docs updated:** this entry, `modules/DASHBOARD.md`, `modules/ENROLLMENT_REQUESTS.md`,
-  [`TESTING_GUIDE.md`](TESTING_GUIDE.md).
+  [`TESTING_GUIDE.md`](testing/TESTING_GUIDE.md).
 - **Follow-ups / known issues:**
   - **Deleting `AsyncSection` from the dashboard was a mistake caught by its tests.** It was
     carrying the loading skeleton's `role="status"`, the error state, the offline-versus-
@@ -739,7 +753,7 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Contract impact:** none — presentation only.
 - **Tests:** `e2e/touch-targets.spec.ts` extended (11 cases). Vitest **779 passed, 0 failed**.
   Playwright **45 passed, 0 failed**. Lint 0 errors, 27 warnings.
-- **Docs updated:** this entry, [`TESTING_GUIDE.md`](TESTING_GUIDE.md).
+- **Docs updated:** this entry, [`TESTING_GUIDE.md`](testing/TESTING_GUIDE.md).
 - **Follow-ups / known issues:**
   - **Measuring touch targets is not just `getBoundingClientRect`.** The spec had to learn
     four things, each of which had produced a false result: resolve `label[for=...]` as well
@@ -773,7 +787,7 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Contract impact:** none — presentation only.
 - **Tests:** `e2e/touch-targets.spec.ts` (new, 8 cases). Vitest **779 passed, 0 failed**.
   Playwright **42 passed, 0 failed**. Lint 0 errors, 27 warnings.
-- **Docs updated:** this entry, [`TESTING_GUIDE.md`](TESTING_GUIDE.md).
+- **Docs updated:** this entry, [`TESTING_GUIDE.md`](testing/TESTING_GUIDE.md).
 - **Follow-ups / known issues:**
   - **Pointer type, not width.** A `sm:`-based rule would fatten controls for anyone with a
     narrow desktop window and still miss a tablet. Consequence:
@@ -818,7 +832,7 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Contract impact:** none — test harness only.
 - **Tests:** full Playwright suite **34 passed, 0 failed** (was 31 passed / 3 failed).
   Vitest **779 passed, 0 failed**. Lint 0 errors, 27 warnings.
-- **Docs updated:** this entry, [`TESTING_GUIDE.md`](TESTING_GUIDE.md).
+- **Docs updated:** this entry, [`TESTING_GUIDE.md`](testing/TESTING_GUIDE.md).
 - **Follow-ups / known issues:**
   - `failOnUnmockedApi` is opt-in, so it guards nothing yet. Worth adding to each manager
     spec as they are next touched; it was left opt-in so adding it could not itself break a
@@ -894,7 +908,7 @@ when source under `src/` changed. One entry per session/PR is enough.
     keeps a 260px floor at base because `h-full` resolves to `auto` with no definite row
     height. Vehicle picker `w-full sm:w-56` instead of `max-w-[44vw]` (165px at 375px).
   - New `e2e/responsive-manager.spec.ts` + `mockManagerPortalData` in `e2e/helpers.ts`.
-- **Why:** [`redesign/04-VERIFICATION-CHECKLIST.md`](redesign/04-VERIFICATION-CHECKLIST.md)
+- **Why:** [`redesign/04-VERIFICATION-CHECKLIST.md`](history/redesign/04-VERIFICATION-CHECKLIST.md)
   §E's "375px / 768px / 1280px: no horizontal scroll" item was signed off at CP 6.3
   (`redesign/PROGRESS.md`) without being checked. The portal clipped content at 375px:
   stat values overflowed and the tables had ~250px for 8 to 11 columns.
@@ -906,9 +920,9 @@ when source under `src/` changed. One entry per session/PR is enough.
   `user-event` timeouts in auth and super-admin specs, not fixed here, they simply passed
   this run). Playwright responsive spec: **12 passed, 2 skipped**. Lint 0 errors,
   27 warnings (baseline 28).
-- **Docs updated:** this entry, [`TESTING_GUIDE.md`](TESTING_GUIDE.md),
-  [`redesign/04-VERIFICATION-CHECKLIST.md`](redesign/04-VERIFICATION-CHECKLIST.md),
-  [`redesign/PROGRESS.md`](redesign/PROGRESS.md), and the five module docs above.
+- **Docs updated:** this entry, [`TESTING_GUIDE.md`](testing/TESTING_GUIDE.md),
+  [`redesign/04-VERIFICATION-CHECKLIST.md`](history/redesign/04-VERIFICATION-CHECKLIST.md),
+  [`redesign/PROGRESS.md`](history/redesign/PROGRESS.md), and the five module docs above.
 - **Follow-ups / known issues:**
   - **Fixed in this session:** `/manager/enrollment-form` crashed to the ErrorBoundary.
     `EnrollmentFormPage.jsx:48` calls `useBlocker`, which needs a data router, but
@@ -927,7 +941,7 @@ when source under `src/` changed. One entry per session/PR is enough.
 
 
 
-Feeds [`CHANGELOG.md`](../CHANGELOG.md) at release time — see [`guides/RELEASING.md`](guides/RELEASING.md).
+Feeds [`CHANGELOG.md`](../CHANGELOG.md) at release time — see [`guides/RELEASING.md`](processes/RELEASING.md).
 
 ---
 
@@ -2304,13 +2318,13 @@ Feeds [`CHANGELOG.md`](../CHANGELOG.md) at release time — see [`guides/RELEASI
     gap against the "no undocumented module" rule. Linked from `docs/README.md` and `CLAUDE.md`'s
     routing table.
 - **Why:** a managed rider profile (a child, an employee — see
-  [backend PROFILES.md](../../backend/docs/modules/PROFILES.md)) has no email/phone of its own, so
+  [backend PROFILES.md](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/PROFILES.md)) has no email/phone of its own, so
   the manager needs the account holder's contact info to identify who they're approving, not a
   blank "None".
 - **Contract impact:** `backend/src/controllers/managerEnrollmentsController.js#requestSummary` now
   sends `passenger.isManagedProfile`, `passenger.relation`, `passenger.account`
   `{name, email, phoneNumber}` — additive, no existing field removed. See
-  [backend PROFILES.md](../../backend/docs/modules/PROFILES.md) §6 and backend
+  [backend PROFILES.md](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/PROFILES.md) §6 and backend
   `tests/integration/manager-enrollments-managed-profile.test.js`.
 - **Tests:** `src/pages/__tests__/ManagerRequestsPage.test.jsx` — 3 new cases (managed-profile tag,
   Account column fallback, dialog title), 8/8 passing.

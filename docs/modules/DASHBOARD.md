@@ -4,6 +4,9 @@ Super-admin dashboard (`/dashboard`) and the manager dashboard (`/manager/dashbo
 
 **Status:** `SHIPPED`
 
+**Role:** both, on separate pages — `DashboardPage` in the super-admin `<Routes>` tree,
+`ManagerDashboardPage` in the manager tree. The backend scopes `/api/manager/dashboard` to the caller.
+
 ---
 
 ## 1. Purpose
@@ -22,6 +25,8 @@ currently on a journey. Neither page shows booking, revenue or rating figures (s
 | `src/pages/ManagerDashboardPage.jsx` | Manager dashboard: one Vehicles card (total, active, and pending only when above zero), a 2/3 Payments preview on the left and a 1/3 "On a journey" list on the right. |
 | `src/components/manager/payments-preview.jsx` | The Payments "Coming soon" section: sample monthly received/expenses chart and expense breakdown. Amounts are masked until the eye button is pressed. Sample data only, no API. |
 | `src/hooks/use-dashboard.js` | `useSuperAdminDashboard()`, `useManagerDashboard()` — the two dashboard KPI queries. |
+| `src/hooks/use-tracking.js` | `useManagerFleetLive()` — the fleet snapshot behind the manager's "On a journey" list (shared cache with Live tracking). |
+| `src/hooks/use-count-up.js` | `useCountUp` — counts a figure up from zero when it first appears (off with reduced motion); used by `SummaryCard`. |
 | `src/hooks/use-operations.js` | `useOperationsOverview()`, `usePendingVehicleRequests()` — reused by `DashboardPage` for its chart and its pending requests (not duplicated from `OperationsPage`). |
 | `src/components/shared/summary-card.jsx` | One card holding a few headline figures side by side; a figure can be `hidden` (rendered only above zero) or carry an `href`. Used by both pages. |
 | `src/components/shared/fleet-by-manager-chart.jsx` | The super-admin's Vehicles by manager bar chart (recharts, mounted after `useChartReady` so the bars animate in). |
@@ -41,12 +46,13 @@ ManagerDashboardPage → useManagerDashboard() → adminApi.getManagerDashboard(
 
 | Kind | Name | Notes |
 |---|---|---|
-| REST | `GET /api/super-admin/dashboard` | `{ success, data: { managers, vehicles, bookings, reviews } }` — `DashboardPage` reads only `managers` and `vehicles`. |
+| REST | `GET /api/super-admin/dashboard` | `{ success, data: { managers: { totalManagers, activeManagers, inactiveManagers }, vehicles: { totalVehicles, activeVehicles, inactiveVehicles, maintenanceVehicles } } }`. |
 | REST | `GET /api/super-admin/operations` | Reused here (not just `OperationsPage`) for the Vehicles by manager chart: per-manager active/inactive counts, the ten largest fleets. |
 | REST | `GET /api/super-admin/vehicle-requests?status=PENDING` | The pending count on the Fleet card and the Waiting for approval list. |
-| REST | `GET /api/manager/dashboard` | Manager-scoped server-side. The page reads `fleet` (total, active, pending); the `bookings` aggregate it also returns is not shown. |
+| REST | `GET /api/manager/dashboard` | Manager-scoped server-side. `{ success, data: { serviceType, organizationName, driverCount, fleet: { totalVehicles, activeVehicles, inactiveVehicles }, pendingRequests } }`. The page shows `fleet.totalVehicles`, `fleet.activeVehicles` and `pendingRequests`. |
+| REST | `GET /api/manager/vehicles/live` | The fleet snapshot; vehicles whose tracking state is not offline fill the "On a journey" list. See [`TRACKING.md`](TRACKING.md). |
 
-Backend side: [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md).
+Backend side: [`ADMIN.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/ADMIN.md).
 
 ## 5. Not visible in the frontend
 
@@ -84,7 +90,7 @@ Both dashboards persist to disk (`gcTime` 24 h, non-live keys). Offline:
 
 ## 8. Change protocol
 
-See [`_MODULE_TEMPLATE.md`](../guides/_MODULE_TEMPLATE.md).
+See [`MODULE_TEMPLATE.md`](../processes/templates/MODULE_TEMPLATE.md).
 
 
 ## Responsive behaviour (375px floor)
@@ -113,14 +119,9 @@ The manager dashboard used to show **three** stats: Total Vehicles, Active Vehic
 utilization hint) and Pending Requests, now merged into the Vehicles card. Total Revenue, Booking Summary and Booking Trend
 were removed, and they should not come back without the reason below changing first.
 
-`GET /api/manager/dashboard` still returns a `bookings` aggregate, and it is real code:
-`managerController.js:80` sums `totalPrice` over CONFIRMED bookings scoped to this
-manager's vehicles. Nothing can feed it. The passenger app holds a complete booking stack
-(`services/api/bookings.ts`, `BookingsScreen`, `BookingDetailScreen`) that **is not wired
-into its navigation** — see `backend/docs/modules/BOOKINGS.md`, which states it outright.
-The only writer of `Booking` documents is `seed-sandbox.js`, into the separate sandbox
-database. Seat booking also contradicts the shuttle model, where a rider enrols with a
-driver by key.
+Seat booking contradicts the shuttle model, where a rider enrols with a driver by key, and no app
+ever wrote bookings. The backend removed its bookings API on 2026-12-22, and neither dashboard
+endpoint returns a `bookings` (or, for the super-admin, `reviews`) aggregate any more.
 
 `ManagerDashboardPage.test.jsx` has a case asserting no revenue or booking content renders,
 so a re-add is caught rather than merely noticed.

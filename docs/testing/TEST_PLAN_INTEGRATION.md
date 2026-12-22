@@ -1,7 +1,8 @@
 # Web Admin Integration Test Plan
 
 Integration tests are owned by the backend service.
-All CRUD and websocket integration coverage lives under backend/docs/TEST_PLAN_INTEGRATION.md.
+All CRUD and websocket integration coverage lives in the backend repo's
+[`docs/testing/TEST_PLAN_INTEGRATION.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/testing/TEST_PLAN_INTEGRATION.md).
 
 Use this file as a pointer so QA can find the canonical backend integration plan.
 
@@ -38,5 +39,6 @@ For each flow, the test must verify:
 
 ## Canonical References
 
-- Backend CRUD and websocket matrix: backend/docs/TEST_PLAN_INTEGRATION.md
-- Error and edge-case guide: backend/docs/project/TEST_EDGE_CASES.md
+- Backend CRUD and websocket matrix: [`TEST_PLAN_INTEGRATION.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/testing/TEST_PLAN_INTEGRATION.md)
+- Error and edge-case guide: listed in the backend docs map, [`docs/README.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/README.md)
+- Where this repo's own suites live and how to run them: [`README.md`](README.md)
