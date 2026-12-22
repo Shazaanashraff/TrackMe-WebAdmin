@@ -96,13 +96,13 @@ export function OperationsPage() {
         requestId: reviewTarget.id,
         payload: { decision: reviewTarget.decision, note: reason || '' },
       });
-      toast(`Request ${reviewTarget.decision === 'APPROVE' ? 'approved' : 'rejected'}`);
+      toast.success(`Request ${reviewTarget.decision === 'APPROVE' ? 'approved' : 'rejected'}`);
       setReviewTarget(null);
     } catch (err) {
       // Leave reviewTarget set so the dialog stays open and ConfirmDialog's
       // internal `reason` state (which it clears on close) survives — the
       // admin can retry without retyping a rejection reason.
-      toast(`Failed: ${err?.message || 'Unknown error'}`);
+      toast.error(`Failed: ${err?.message || 'Unknown error'}`);
     }
   };
 
@@ -138,7 +138,7 @@ export function OperationsPage() {
         vehicleId: editVehicle.vehicleId || editVehicle._id,
         payload: { organizationId: editOrg.organizationId || null },
       });
-      toast('Vehicle updated');
+      toast.success('Vehicle updated');
       setEditVehicle(null);
     } catch (err) {
       setVehicleDialogError(err);

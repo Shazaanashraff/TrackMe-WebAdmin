@@ -122,7 +122,7 @@ export function ManagersPage() {
           managerId: editTarget._id,
           payload: { name: form.name, email: form.email },
         });
-        toast('Manager updated successfully');
+        toast.success('Manager updated successfully');
       } else {
         // The super admin sets the password directly, so the account works
         // immediately — no invite email or activation link involved.
@@ -131,7 +131,7 @@ export function ManagersPage() {
           email: form.email,
           password: form.password,
         });
-        toast(result?.message || 'Manager created');
+        toast.success(result?.message || 'Manager created');
       }
       setDialogOpen(false);
     } catch (err) {
@@ -157,7 +157,7 @@ export function ManagersPage() {
         payload: { password: form.password },
       });
       setForm((p) => ({ ...p, password: '', confirmPassword: '' }));
-      toast('Password updated successfully');
+      toast.success('Password updated successfully');
     } catch (err) {
       setServerError(err);
     }
@@ -178,7 +178,7 @@ export function ManagersPage() {
         managerId: row._id,
         payload: { isActive: row.isActive === false },
       });
-      toast(`Manager ${row.isActive === false ? 'activated' : 'deactivated'}`);
+      toast.success(`Manager ${row.isActive === false ? 'activated' : 'deactivated'}`);
     } catch (err) {
       // A persistent, row-scoped message survives after the row reverts —
       // a toast alone gives no lasting explanation of what went wrong.
@@ -192,7 +192,7 @@ export function ManagersPage() {
     try {
       const result = await deleteM.mutateAsync({ managerId: deleteTarget._id });
       const freed = result?.data?.unassignedVehicles ?? 0;
-      toast(
+      toast.success(
         freed > 0
           ? `Manager deleted. ${freed} vehicle${freed === 1 ? '' : 'es'} unassigned.`
           : 'Manager deleted'

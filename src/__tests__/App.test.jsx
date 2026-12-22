@@ -22,10 +22,13 @@ vi.mock('../api', () => ({
   }
 }));
 
-vi.mock('sonner', () => ({
-  toast: vi.fn(),
-  Toaster: () => null
-}));
+vi.mock('sonner', () => {
+  // toast.success / toast.error land on the same spy, so tests can assert the message.
+  const toast = vi.fn();
+  toast.success = (...args) => toast(...args);
+  toast.error = (...args) => toast(...args);
+  return { toast, Toaster: () => null };
+});
 
 vi.mock('../pages/DashboardPage', () => ({ DashboardPage: () => <div>dashboard-stub</div> }));
 vi.mock('../pages/ManagersPage', () => ({ ManagersPage: () => <div>managers-stub</div> }));

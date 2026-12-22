@@ -24,7 +24,13 @@ vi.mock('@/components/CustomRoutePreviewModal', () => ({
 }));
 
 vi.mock('@/hooks/use-online-status', () => ({ useOnlineStatus: () => true }));
-vi.mock('sonner', () => ({ toast: vi.fn() }));
+vi.mock('sonner', () => {
+  // toast.success / toast.error land on the same spy, so tests can assert the message.
+  const toast = vi.fn();
+  toast.success = (...args) => toast(...args);
+  toast.error = (...args) => toast(...args);
+  return { toast };
+});
 
 import {
   useCustomRoutes, useCustomRoute, useConfirmCustomRoute, useRecordMoreRides, useReRecordCustomRoute,
@@ -65,6 +71,12 @@ describe('routeStateLabel', () => {
     expect(routeStateLabel({ status: 'RECORDING', acceptedRuns: 0, requiredRuns: 5 })).toBe('Recording · ride 1 of 5');
     expect(routeStateLabel({ status: 'RECORDING', acceptedRuns: 2, requiredRuns: 5 })).toBe('Recording · ride 3 of 5');
     expect(routeStateLabel({ status: 'RECORDING', acceptedRuns: 5, requiredRuns: 5 })).toBe('Recording · ride 5 of 5');
+  });
+
+  it('keeps a live route that is being re-recorded marked as live', () => {
+    expect(routeStateLabel({
+      status: 'RECORDING', acceptedRuns: 1, requiredRuns: 5, hasLiveLine: true, routeName: 'Morning run',
+    })).toBe('Live · re-recording ride 2 of 5');
   });
 
   it('names the other two states', () => {

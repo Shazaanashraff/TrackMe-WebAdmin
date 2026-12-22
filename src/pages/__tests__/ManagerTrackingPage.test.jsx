@@ -13,12 +13,20 @@ const googleMapsMock = vi.hoisted(() => {
     setZoom: vi.fn(),
     fitBounds: vi.fn(),
     setCenter: vi.fn(),
+    addListener: vi.fn(() => ({ remove: vi.fn() })),
+    getBounds: vi.fn(() => ({ contains: () => true })),
   };
   class Marker {
     constructor(options) {
       this.options = options;
+      this.position = options.position;
+      this.icon = options.icon;
       this.addListener = vi.fn(() => ({ remove: vi.fn() }));
       this.setMap = vi.fn();
+      this.setIcon = vi.fn((icon) => { this.icon = icon; });
+      this.setZIndex = vi.fn();
+      this.setPosition = vi.fn((position) => { this.position = position; });
+      this.getPosition = () => ({ lat: () => this.position.lat, lng: () => this.position.lng });
       markerInstances.push(this);
     }
   }
@@ -66,6 +74,13 @@ vi.mock('@vis.gl/react-google-maps', () => {
 });
 
 vi.mock('@/lib/googleMaps', () => ({ getGoogleMapsApiKey: vi.fn() }));
+// Markers glide between fixes in the browser; here they land at once.
+vi.mock('@/lib/marker-glide', () => ({
+  glideMarker: ({ setPosition, to }) => { setPosition(to); return () => {}; },
+}));
+vi.mock('@/components/tracking/LeafletFleetMap', () => ({
+  LeafletFleetMap: ({ plotted }) => <div data-testid="leaflet-fleet-map">{plotted.length} plotted</div>,
+}));
 
 vi.mock('@/hooks/use-tracking', async () => {
   const actual = await vi.importActual('@/hooks/use-tracking');
@@ -118,6 +133,7 @@ describe('ManagerTrackingPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     googleMapsMock.markerInstances.length = 0;
+    vi.clearAllMocks();
     getGoogleMapsApiKey.mockReturnValue('test-google-maps-key');
     mockTracking();
   });
@@ -141,13 +157,51 @@ describe('ManagerTrackingPage', () => {
     expect(screen.getAllByText('Kamal Perera')).toHaveLength(2);
   });
 
-  it('shows a neutral notice, not setup instructions, when the Google Maps key is missing', () => {
+  it('falls back to the OpenStreetMap fleet map when the Google Maps key is missing', () => {
     getGoogleMapsApiKey.mockReturnValue('');
     renderPage();
 
-    expect(screen.getByTestId('google-map-unavailable')).toHaveTextContent(/map unavailable/i);
-    expect(screen.getByTestId('google-map-unavailable')).not.toHaveTextContent('VITE_GOOGLE_MAPS_KEY');
+    expect(screen.getByTestId('leaflet-fleet-map')).toHaveTextContent('1 plotted');
+    expect(screen.queryByText(/map unavailable/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId('fleet-map')).not.toBeInTheDocument();
+  });
+
+  it('switches to the OpenStreetMap fleet map when Google refuses the key', async () => {
+    renderPage();
+    expect(screen.getByTestId('fleet-map')).toBeInTheDocument();
+
+    window.gm_authFailure();
+
+    expect(await screen.findByTestId('leaflet-fleet-map')).toBeInTheDocument();
+    expect(screen.queryByTestId('fleet-map')).not.toBeInTheDocument();
+  });
+
+  it('frames the selected van once and does not re-zoom on every GPS fix', async () => {
+    const { rerender } = renderPage();
+    await waitFor(() => expect(googleMapsMock.map.setZoom).toHaveBeenCalledWith(15));
+    googleMapsMock.map.setZoom.mockClear();
+
+    mockTracking({
+      fleet: [{ ...FLEET[0], location: { ...FLEET[0].location, lat: 7.2910, receivedAt: now() } }, FLEET[1]],
+    });
+    rerender(<MemoryRouter initialEntries={['/manager/tracking']}>{page()}</MemoryRouter>);
+
+    await waitFor(() => expect(googleMapsMock.markerInstances.at(-1).position.lat).toBe(7.2910));
+    expect(googleMapsMock.map.setZoom).not.toHaveBeenCalled();
+  });
+
+  it('moves the existing marker on a new fix instead of redrawing it', async () => {
+    const { rerender } = renderPage();
+    await waitFor(() => expect(googleMapsMock.markerInstances.length).toBe(1));
+
+    mockTracking({
+      fleet: [{ ...FLEET[0], location: { ...FLEET[0].location, lat: 7.2911, receivedAt: now() } }, FLEET[1]],
+    });
+    rerender(<MemoryRouter initialEntries={['/manager/tracking']}>{page()}</MemoryRouter>);
+
+    await waitFor(() => expect(googleMapsMock.markerInstances[0].position.lat).toBe(7.2911));
+    expect(googleMapsMock.markerInstances).toHaveLength(1);
+    expect(googleMapsMock.markerInstances[0].setMap).not.toHaveBeenCalled();
   });
 
   it('picks a vehicle from the list only, with no duplicate dropdown or floating live badge', () => {
@@ -219,10 +273,10 @@ describe('ManagerTrackingPage', () => {
     renderPage();
 
     await waitFor(() => expect(googleMapsMock.markerInstances.length).toBeGreaterThan(0));
-    const { icon } = googleMapsMock.markerInstances.at(-1).options;
+    // VH-001 is the only plotted vehicle, so it becomes the selected one.
+    await waitFor(() => expect(googleMapsMock.markerInstances.at(-1).icon.scaledSize.width).toBe(52));
+    const { icon } = googleMapsMock.markerInstances.at(-1);
     expect(decodeURIComponent(icon.url)).toContain('rotate(90 27 27)');
-    // VH-001 is the only plotted vehicle, so it is the selected one.
-    expect(icon.scaledSize.width).toBe(52);
     expect(icon.anchor).toEqual(expect.objectContaining({ x: 26, y: 26 }));
   });
 
@@ -238,8 +292,8 @@ describe('ManagerTrackingPage', () => {
     });
     rerender(<MemoryRouter initialEntries={['/manager/tracking']}>{page()}</MemoryRouter>);
 
-    await waitFor(() => expect(googleMapsMock.markerInstances.at(-1).options.position.lat).toBe(7.2907));
-    expect(decodeURIComponent(googleMapsMock.markerInstances.at(-1).options.icon.url)).toContain('rotate(90 27 27)');
+    await waitFor(() => expect(googleMapsMock.markerInstances.at(-1).position.lat).toBe(7.2907));
+    expect(decodeURIComponent(googleMapsMock.markerInstances.at(-1).icon.url)).toContain('rotate(90 27 27)');
   });
 
   it('shows speed as not reported, not 0 km/h, when the driver sent none', async () => {

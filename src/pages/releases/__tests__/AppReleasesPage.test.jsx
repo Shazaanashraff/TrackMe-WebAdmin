@@ -9,7 +9,13 @@ vi.mock('@/hooks/use-app-releases', () => ({
   useCreateAppRelease: vi.fn(),
   useUpdateAppReleaseStatus: vi.fn(),
 }));
-vi.mock('sonner', () => ({ toast: vi.fn() }));
+vi.mock('sonner', () => {
+  // toast.success / toast.error land on the same spy, so tests can assert the message.
+  const toast = vi.fn();
+  toast.success = (...args) => toast(...args);
+  toast.error = (...args) => toast(...args);
+  return { toast };
+});
 
 import {
   useAppReleaseHistory, useCreateAppRelease, useUpdateAppReleaseStatus,

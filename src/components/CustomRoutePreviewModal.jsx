@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MapContainer, Marker, Polyline, TileLayer } from 'react-leaflet';
+import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { Trash2 } from 'lucide-react';
 import { decodePolyline } from '../lib/polyline';
@@ -14,13 +14,33 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 
-const markerIcon = new L.Icon({
-  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-});
+// Numbered stop pins drawn in the page, so they match the "1, 2, 3" stop list
+// below the map and need no image from an outside server.
+function stopIcon(number) {
+  return L.divIcon({
+    className: '',
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:9999px;background:${ROUTE_POLYLINE_COLOR};color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)">${number}</span>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+  });
+}
+
+// react-leaflet only reads `center`/`bounds` on first mount, and the dialog's
+// zoom-in animation makes Leaflet measure a scaled-down box. Re-measure once the
+// dialog has settled, then fit the route.
+function FitRoute({ points }) {
+  const map = useMap();
+  const key = points.map((p) => p.join(',')).join('|');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+      if (points.length > 1) map.fitBounds(points, { padding: [24, 24] });
+      else if (points.length === 1) map.setView(points[0], 15);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [map, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
 
 const DEFAULT_CENTER = [7.8731, 80.7718];
 const EXTRA_RIDE_CHOICES = [1, 2, 3];
@@ -127,8 +147,14 @@ export function CustomRoutePreviewModal({
             ) : null}
           </div>
 
-          <div className="h-[340px] rounded-xl overflow-hidden" data-testid="route-preview-map">
+          <div className="h-[340px] rounded-xl overflow-hidden bg-surface-muted" data-testid="route-preview-map">
+            {!route ? (
+              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                Loading the route…
+              </div>
+            ) : (
             <MapContainer
+              key={route.routeId}
               center={center}
               zoom={13}
               bounds={bounds || undefined}
@@ -153,9 +179,11 @@ export function CustomRoutePreviewModal({
                 </>
               ) : null}
               {stops.map((stop, i) => (
-                <Marker key={`${stop.lat}-${stop.lng}-${i}`} position={[stop.lat, stop.lng]} icon={markerIcon} />
+                <Marker key={`${stop.lat}-${stop.lng}-${i}`} position={[stop.lat, stop.lng]} icon={stopIcon(i + 1)} />
               ))}
+              <FitRoute points={allPoints} />
             </MapContainer>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

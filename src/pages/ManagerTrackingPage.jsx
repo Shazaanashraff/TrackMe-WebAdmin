@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { APIProvider, Map, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { AlertTriangle, Bus as VehicleIcon, MapPin, WifiOff } from 'lucide-react';
@@ -15,6 +15,8 @@ import { getGoogleMapsApiKey } from '@/lib/googleMaps';
 import { headingOf, vehicleIconUrl } from '@/lib/vehicle-icon';
 import { trackingState, useManagerFleetTracking } from '@/hooks/use-tracking';
 import { useOnlineStatus } from '@/hooks/use-online-status';
+import { glideMarker } from '@/lib/marker-glide';
+import { LeafletFleetMap } from '@/components/tracking/LeafletFleetMap';
 
 const DEFAULT_CENTER = { lat: 7.8731, lng: 80.7718 };
 const SRI_LANKA_BOUNDS = { north: 10, south: 5.7, west: 79.4, east: 82.1 };
@@ -26,32 +28,51 @@ function toPoint(location) {
   return { lat, lng };
 }
 
-function MapViewport({ selectedPoint, fleetPoints }) {
+function MapViewport({ selectedVehicleId, selectedPoint, fleetPoints }) {
   const map = useMap();
   // LatLngBounds is in the core library, not maps: asking for the wrong one
   // hands back an object missing the constructor, which only fails at the
   // point of use — see FleetMarkers below.
   const core = useMapsLibrary('core');
-  const selectedLat = selectedPoint?.lat;
-  const selectedLng = selectedPoint?.lng;
-  const boundsKey = fleetPoints.map((point) => `${point.lat},${point.lng}`).join('|');
+  // Frame a vehicle (or the fleet) once, then leave the camera to the manager.
+  // This used to re-zoom to 15 on every GPS fix, so nobody could zoom out.
+  const framedRef = useRef('');
+  const followRef = useRef(true);
+
+  useEffect(() => {
+    if (!map) return undefined;
+    const stopFollowing = () => { followRef.current = false; };
+    const listener = map.addListener('dragstart', stopFollowing);
+    return () => listener.remove();
+  }, [map]);
 
   useEffect(() => {
     if (!map || !core) return;
-    if (Number.isFinite(selectedLat) && Number.isFinite(selectedLng)) {
-      map.panTo({ lat: selectedLat, lng: selectedLng });
-      map.setZoom(15);
+    const frameKey = selectedPoint ? `v:${selectedVehicleId}` : `fleet:${fleetPoints.length > 0}`;
+    if (framedRef.current !== frameKey) {
+      if (selectedPoint) {
+        map.panTo(selectedPoint);
+        map.setZoom(15);
+      } else if (fleetPoints.length > 1) {
+        const bounds = new core.LatLngBounds();
+        fleetPoints.forEach((point) => bounds.extend(point));
+        map.fitBounds(bounds, 40);
+      } else if (fleetPoints.length === 1) {
+        map.setCenter(fleetPoints[0]);
+        map.setZoom(13);
+      } else {
+        return;
+      }
+      framedRef.current = frameKey;
+      followRef.current = true;
       return;
     }
-    if (fleetPoints.length > 1) {
-      const bounds = new core.LatLngBounds();
-      fleetPoints.forEach((point) => bounds.extend(point));
-      map.fitBounds(bounds, 40);
-    } else if (fleetPoints.length === 1) {
-      map.setCenter(fleetPoints[0]);
-      map.setZoom(13);
+    // Keep the followed van on screen, without overriding the manager's zoom.
+    const bounds = map.getBounds();
+    if (selectedPoint && followRef.current && bounds && !bounds.contains(selectedPoint)) {
+      map.panTo(selectedPoint);
     }
-  }, [boundsKey, core, fleetPoints, map, selectedLat, selectedLng]);
+  }, [core, fleetPoints, map, selectedPoint, selectedVehicleId]);
 
   return null;
 }
@@ -68,7 +89,23 @@ function markerColor(state) {
       : styles.getPropertyValue('--muted-foreground').trim();
 }
 
-function FleetMarkers({ plotted, selectedVehicleId, onSelect }) {
+// Icon for a plotted vehicle: a white van turned to its heading, outlined in
+// its live / stale / offline colour. Shared by the Google and the Leaflet map.
+function useVehicleIcon() {
+  // The direction each vehicle last faced. The driver app sends no heading while
+  // parked, so a vehicle keeps its last direction instead of snapping north.
+  const lastHeadingRef = useRef({});
+  return useCallback((record, selected) => {
+    const heading = headingOf(record.location) ?? lastHeadingRef.current[record.vehicleId] ?? 0;
+    lastHeadingRef.current[record.vehicleId] = heading;
+    return {
+      url: vehicleIconUrl({ heading, accent: markerColor(trackingState(record)) }),
+      size: selected ? SELECTED_ICON_PX : ICON_PX,
+    };
+  }, []);
+}
+
+function FleetMarkers({ plotted, selectedVehicleId, onSelect, iconFor }) {
   const map = useMap();
   // Marker comes from the marker library; Size and Point come from core. These
   // used to be read off the maps library, which loads fine and simply has none
@@ -77,46 +114,68 @@ function FleetMarkers({ plotted, selectedVehicleId, onSelect }) {
   // marker is actually drawn.
   const core = useMapsLibrary('core');
   const markerLib = useMapsLibrary('marker');
-  // The direction each vehicle last faced. The driver app sends no heading while
-  // parked, so a vehicle keeps its last direction instead of snapping north.
-  const lastHeadingRef = useRef({});
-  const plottedKey = plotted.map(({ record, point }) => (
-    `${record.vehicleId}:${point.lat}:${point.lng}:${trackingState(record)}:${headingOf(record.location)}`
-  )).join('|');
+  // vehicleId -> { marker, listener, cancel }. Markers live across renders, so
+  // a GPS fix glides the existing van instead of redrawing the whole fleet
+  // (which made every marker blink and jump).
+  const markersRef = useRef(new globalThis.Map());
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
 
   useEffect(() => {
-    if (!map || !core || !markerLib) return undefined;
-
-    const markers = plotted.map(({ record, point }) => {
+    if (!map || !core || !markerLib) return;
+    const live = markersRef.current;
+    const seen = new Set();
+    plotted.forEach(({ record, point }) => {
+      seen.add(record.vehicleId);
       const selected = record.vehicleId === selectedVehicleId;
-      const state = trackingState(record);
-      const heading = headingOf(record.location) ?? lastHeadingRef.current[record.vehicleId] ?? 0;
-      lastHeadingRef.current[record.vehicleId] = heading;
-      const size = selected ? SELECTED_ICON_PX : ICON_PX;
-      const marker = new markerLib.Marker({
-        map,
-        position: point,
-        title: record.vehicle?.vehicleName || record.vehicleId,
-        zIndex: selected ? 2 : 1,
-        // White van turned to its heading; its outline carries the
-        // live / stale / offline colour.
-        icon: {
-          url: vehicleIconUrl({ heading, accent: markerColor(state) }),
-          scaledSize: new core.Size(size, size),
-          anchor: new core.Point(size / 2, size / 2),
+      const { url, size } = iconFor(record, selected);
+      const icon = {
+        url,
+        scaledSize: new core.Size(size, size),
+        anchor: new core.Point(size / 2, size / 2),
+      };
+      const existing = live.get(record.vehicleId);
+      if (!existing) {
+        const marker = new markerLib.Marker({
+          map,
+          position: point,
+          title: record.vehicle?.vehicleName || record.vehicleId,
+          zIndex: selected ? 2 : 1,
+          icon,
+        });
+        const listener = marker.addListener('click', () => onSelectRef.current(record.vehicleId));
+        live.set(record.vehicleId, { marker, listener, cancel: () => {} });
+        return;
+      }
+      existing.marker.setIcon(icon);
+      existing.marker.setZIndex(selected ? 2 : 1);
+      existing.cancel();
+      existing.cancel = glideMarker({
+        getPosition: () => {
+          const position = existing.marker.getPosition();
+          return position ? { lat: position.lat(), lng: position.lng() } : null;
         },
+        setPosition: (p) => existing.marker.setPosition(p),
+        to: point,
       });
-      const listener = marker.addListener('click', () => onSelect(record.vehicleId));
-      return { marker, listener };
     });
+    live.forEach((entry, id) => {
+      if (seen.has(id)) return;
+      entry.cancel();
+      entry.listener?.remove();
+      entry.marker.setMap(null);
+      live.delete(id);
+    });
+  }, [core, iconFor, map, markerLib, plotted, selectedVehicleId]);
 
-    return () => {
-      markers.forEach(({ marker, listener }) => {
-        listener?.remove();
-        marker.setMap(null);
-      });
-    };
-  }, [core, map, markerLib, onSelect, plotted, plottedKey, selectedVehicleId]);
+  useEffect(() => () => {
+    markersRef.current.forEach((entry) => {
+      entry.cancel();
+      entry.listener?.remove();
+      entry.marker.setMap(null);
+    });
+    markersRef.current.clear();
+  }, []);
 
   return null;
 }
@@ -185,7 +244,7 @@ function SelectedVehicleDetails({ record }) {
   const lastUpdate = location?.receivedAt || location?.recordedAt;
 
   return (
-    <div className="space-y-4 p-4">
+    <div key={record.vehicleId} className="space-y-4 p-4 animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-base font-semibold text-foreground">
@@ -237,8 +296,11 @@ function SelectedVehicleDetails({ record }) {
         </div>
         <div className="flex items-start justify-between gap-4">
           <dt className="text-muted-foreground">Route</dt>
-          <dd className="max-w-[60%] truncate text-right font-mono text-xs text-foreground">
-            {record.vehicle?.routeId || '—'}
+          <dd
+            className={cn('max-w-[60%] truncate text-right text-foreground', !record.vehicle?.routeName && 'font-mono text-xs')}
+            title={record.vehicle?.routeId || undefined}
+          >
+            {record.vehicle?.routeName || record.vehicle?.routeId || 'No route yet'}
           </dd>
         </div>
         <div className="flex items-start justify-between gap-4">
@@ -307,6 +369,20 @@ export function ManagerTrackingPage() {
         ? 'Monitor current positions across your fleet.'
         : `${liveCount} of ${fleet.length} fleet vehicles broadcasting now.`;
   const googleMapsApiKey = getGoogleMapsApiKey();
+  const iconFor = useVehicleIcon();
+  // Without a Google key, or when Google refuses it (bad key, billing off),
+  // the map falls back to OpenStreetMap instead of an empty "Map unavailable".
+  const [googleFailed, setGoogleFailed] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const previous = window.gm_authFailure;
+    window.gm_authFailure = () => {
+      setGoogleFailed(true);
+      if (typeof previous === 'function') previous();
+    };
+    return () => { window.gm_authFailure = previous; };
+  }, []);
+  const useGoogle = Boolean(googleMapsApiKey) && !googleFailed;
   const hasLiveUnplotted = fleet.some((record) => trackingState(record) === 'live' && !toPoint(record.location));
 
   return (
@@ -386,8 +462,8 @@ export function ManagerTrackingPage() {
                       : 'The map opens as soon as a driver starts a journey. Positions appear here in real time.'}
                   </p>
                 </div>
-              ) : googleMapsApiKey ? (
-                <APIProvider apiKey={googleMapsApiKey}>
+              ) : useGoogle ? (
+                <APIProvider apiKey={googleMapsApiKey} onError={() => setGoogleFailed(true)}>
                   <Map
                     defaultCenter={selectedPoint || DEFAULT_CENTER}
                     defaultZoom={selectedPoint ? 15 : 8}
@@ -398,24 +474,29 @@ export function ManagerTrackingPage() {
                     clickableIcons={false}
                     className="h-full min-h-[260px] sm:min-h-[420px] w-full"
                   >
-                    <MapViewport selectedPoint={selectedPoint} fleetPoints={fleetPoints} />
+                    <MapViewport
+                      selectedVehicleId={selectedVehicleId}
+                      selectedPoint={selectedPoint}
+                      fleetPoints={fleetPoints}
+                    />
                     <FleetMarkers
                       plotted={plotted}
                       selectedVehicleId={selectedVehicleId}
                       onSelect={setSelectedVehicleId}
+                      iconFor={iconFor}
                     />
                   </Map>
                 </APIProvider>
               ) : (
-                <div
-                  data-testid="google-map-unavailable"
-                  className="flex h-full min-h-[260px] sm:min-h-[420px] flex-col items-center justify-center gap-2 bg-surface-muted px-6 text-center"
-                >
-                  <MapPin aria-hidden className="size-8 text-muted-foreground" />
-                  <p className="font-semibold text-foreground">Map unavailable</p>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    Live positions can&rsquo;t be shown right now. Try again later.
-                  </p>
+                <div data-testid="fallback-fleet-map" className="h-full">
+                  <LeafletFleetMap
+                    plotted={plotted}
+                    fleetPoints={fleetPoints}
+                    selectedVehicleId={selectedVehicleId}
+                    selectedPoint={selectedPoint}
+                    onSelect={setSelectedVehicleId}
+                    iconFor={iconFor}
+                  />
                 </div>
               )}
 

@@ -57,7 +57,7 @@ the fleet snapshot and polling fallback.
 | Kind | Name | Notes |
 |---|---|---|
 | REST | `GET /api/manager/vehicles/live` | Returns every manager-owned vehicle as `{ vehicleId, live, location, vehicle, driver }`. |
-| Socket auth | connection | `io(getApiBaseUrl(), { transports:['websocket'], auth:{token} })`; token comes from `readStoredAuth()`, including session-storage logins. |
+| Socket auth | connection | `io(getApiBaseUrl(), { transports:['websocket'], auth: (cb) => cb({ token }) })`. `auth` is a function, so every reconnect reads the newest token from `readStoredAuth()` (access tokens rotate every 15 minutes; a fixed token made the page fall back to polling). |
 | Socket C→S | `vehicle:subscribe { vehicleId }` | Manager authorization is checked against authoritative `Vehicle.managerId`; ack has the same current-state shape as REST. |
 | Socket C→S | `vehicle:unsubscribe { vehicleId }` | Sent on selection change and page cleanup. |
 | Socket S→C | `vehicle:update` | Replaces only the selected vehicle's current position; does not append a trail. |
@@ -68,8 +68,10 @@ the fleet snapshot and polling fallback.
 **Deploying:** `VITE_GOOGLE_MAPS_KEY` must be set in the hosting provider's **Production**
 environment before the build, not just in a local `.env` — Vite inlines it at build time, so
 changing it needs a redeploy. Restrict it by HTTP referrer (include the live domain) and to the Maps
-JavaScript API. A production build without it shows “Map unavailable” and logs one console warning
-naming the variable (`src/lib/googleMaps.js`).
+JavaScript API. A production build without it, or a key Google refuses (`gm_authFailure` /
+`APIProvider onError`), draws the same live map on OpenStreetMap with Leaflet
+(`src/components/tracking/LeafletFleetMap.jsx`) and logs one console warning naming the variable
+(`src/lib/googleMaps.js`).
 
 The full event and authorization contract is in
 [`TrackMe-backend/docs/modules/REALTIME.md`](../../../TrackMe-backend/docs/modules/REALTIME.md).
@@ -149,8 +151,16 @@ is about the account.
   used — for markers, the first vehicle with a position, which crashes the page. Test mocks for
   `useMapsLibrary` must therefore be keyed by library name.
 - Google Maps needs network access and a browser-restricted Maps JavaScript API key, independent
-  of the TrackMe API. If the key is missing, telemetry and fleet selection remain available while
-  the map area shows a neutral “Map unavailable” card.
+  of the TrackMe API. If the key is missing or refused, the map falls back to OpenStreetMap
+  (Leaflet), with the same van icons, selection and framing.
+- **Camera.** A vehicle (or the whole fleet) is framed once, when it is first selected. After that
+  the map only pans if the followed van leaves the screen, and stops following once the manager drags
+  the map. It used to re-zoom to 15 on every GPS fix.
+- **Markers are kept, not redrawn.** One marker per vehicle lives in a ref keyed by `vehicleId`;
+  a new fix glides it to the new point over about 0.9 s (`src/lib/marker-glide.js`, eased, instant
+  with reduced motion or for jumps longer than ~5 km) and updates its icon in place.
+- **Route name.** The details panel shows `vehicle.routeName` from `GET /api/manager/vehicles/live`,
+  falling back to the route id.
 
 ## 8. Tests covering this module
 

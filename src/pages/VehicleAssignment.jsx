@@ -34,11 +34,11 @@ function ShuttleKey({ shuttle }) {
     <Button size="sm" variant="outline" onClick={() => setShown(!shown)}>
       {shown ? 'Hide key' : 'Show key'}
     </Button>
-    {shown && key ? <Button size="sm" variant="ghost" onClick={() => navigator.clipboard.writeText(key).then(() => toast('Key copied'))}>Copy</Button> : null}
+    {shown && key ? <Button size="sm" variant="ghost" onClick={() => navigator.clipboard.writeText(key).then(() => toast.success('Key copied'))}>Copy</Button> : null}
     {shown && key ? <Button size="sm" variant="ghost" onClick={() => setRotateOpen(true)}>Replace key</Button> : null}
     {shown && keyQ.data?.data?.canRevert ? <Button size="sm" variant="ghost" onClick={async () => {
-      try { await revert.mutateAsync(shuttle._id); toast('Previous key restored'); }
-      catch (error) { toast(error.message); }
+      try { await revert.mutateAsync(shuttle._id); toast.success('Previous key restored'); }
+      catch (error) { toast.error(error.message); }
     }}>Restore previous key</Button> : null}
     {keyQ.isError ? <span className="text-destructive">{keyQ.error.message}</span> : null}
     <ConfirmDialog open={rotateOpen} onOpenChange={setRotateOpen}
@@ -46,8 +46,8 @@ function ShuttleKey({ shuttle }) {
       description="The current enrollment key will stop working. Earlier driver keys still work. Passengers stay enrolled."
       confirmLabel="Replace key" destructive pending={rotate.isPending}
       onConfirm={async () => {
-        try { await rotate.mutateAsync(shuttle._id); setRotateOpen(false); toast('Key replaced'); }
-        catch (error) { toast(error.message); }
+        try { await rotate.mutateAsync(shuttle._id); setRotateOpen(false); toast.success('Key replaced'); }
+        catch (error) { toast.error(error.message); }
       }} />
   </div>;
 }
@@ -217,7 +217,7 @@ export function VehicleAssignment() {
       } });
       setEditing(null); setConfirm(false);
       setParams(vehicleId ? { vehicle: vehicleId } : { service: editing._id }, { replace: true });
-      toast('Assignment updated');
+      toast.success('Assignment updated');
     } catch (err) {
       setError(err.message || 'Could not update assignment');
       setConfirm(false);
@@ -233,8 +233,8 @@ export function VehicleAssignment() {
         enrollmentMode: settings.enrollmentMode, status: settings.status,
         expectedVersion: settings.expectedVersion,
       } });
-      setSettings(null); toast('Service settings updated');
-    } catch (err) { toast(err.message || 'Could not update service'); shuttlesQ.refetch(); }
+      setSettings(null); toast.success('Service settings updated');
+    } catch (err) { toast.error(err.message || 'Could not update service'); shuttlesQ.refetch(); }
   };
 
   const close = () => {
@@ -283,7 +283,9 @@ export function VehicleAssignment() {
         {failed ? <p role="alert">Could not load assignments. Refresh the fleet.</p>
           : loading ? <p role="status">Checking assignments...</p>
           : initial && !editing ? <p>Assignment unavailable. Choose an available vehicle or driver.</p> : null}
-        {!assignmentEnabled && <p>Assignment changes are unavailable.</p>}
+        {!assignmentEnabled && <p role="note" className="rounded-md border border-border bg-surface-muted p-3 text-sm">
+          Changing driver assignments is switched off on the server for now. Drivers already paired keep working.
+        </p>}
         {overview && <ServiceDetails service={service} vehicles={vehicles} drivers={drivers}
           routes={routesQ.data?.data || []} assignmentEnabled={assignmentEnabled} />}
         {settings && (
@@ -324,7 +326,8 @@ export function VehicleAssignment() {
           <option value="AUTOMATIC">Automatic</option><option value="APPROVAL">Manager approval</option>
         </select></div>}
       {initial && legacyVehicles.length > 0 && <p className="text-sm text-muted-foreground">
-        Migration required for {legacyVehicles.map((v) => v.numberPlate).join(', ')} and their drivers.
+        Migration required for {legacyVehicles.map((v) => v.numberPlate).join(', ')} and their drivers. They were
+        paired before shuttle services existed and need a one-time update on the server before they can be assigned here.
       </p>}
       {blocked && !affectedLive && <p role="alert" className="text-sm text-destructive">{loading ? 'Could not verify the fleet yet.' : 'Choose an available replacement or select Unassigned.'}</p>}
       {exchanging && <p className="rounded border border-amber-500 p-3 text-sm">

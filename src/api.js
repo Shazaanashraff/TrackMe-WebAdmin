@@ -1,5 +1,6 @@
 import { clearStoredAuth, readStoredAuth, writeStoredAuth, isJwtExpired } from './lib/authSession';
 import { getApiBaseUrl } from './lib/apiMode';
+import { clearPersistedQueryCache } from './lib/queryClient';
 
 // Endpoints that either issue tokens themselves or are reachable without one —
 // a refresh attempt here would be pointless or recursive.
@@ -12,13 +13,26 @@ const REFRESH_EXEMPT_PATHS = [
   '/api/auth/forgot-password/reset'
 ];
 
-const handleUnauthorized = (message) => {
-  const normalized = String(message || '').toLowerCase();
-  const isAuthError = normalized.includes('not authorized') || normalized.includes('token failed');
+const handleUnauthorized = (status, data = {}, path = '') => {
+  const normalized = String(data.message || '').toLowerCase();
+  // Any 401 that a refresh could not fix ends the session: an expired or
+  // revoked token ("Session ended", code SESSION_REVOKED) or a deleted account
+  // ("User not found"). Matching only on "not authorized" left those managers
+  // stuck on error cards. A 403 is a role or permission refusal, so it only
+  // ends the session when its message says the token itself was refused.
+  // Sign-in and password-reset calls answer 401 for a wrong password, which is
+  // not a session to end.
+  const isAuthError = status === 401
+    ? !REFRESH_EXEMPT_PATHS.includes(path)
+    : data.code === 'SESSION_REVOKED'
+      || normalized.includes('not authorized')
+      || normalized.includes('token failed');
 
   if (!isAuthError) return;
 
   clearStoredAuth();
+  // The next manager to sign in on this browser must not see this one's rows.
+  clearPersistedQueryCache();
 
   if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
     window.location.assign('/login?reason=session_expired');
@@ -166,7 +180,7 @@ const request = async (path, options = {}) => {
     }
 
     if (isAuthFailure && !refreshUndecided) {
-      handleUnauthorized(data.message);
+      handleUnauthorized(response.status, data, path);
     }
 
     const fieldErrors = Array.isArray(data.errors)

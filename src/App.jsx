@@ -130,6 +130,9 @@ export function LoginShell({ auth, setAuth }) {
         throw new Error('Access denied. This portal is reserved for authorized Pingo administrative accounts.');
       }
 
+      // Start from an empty cache, so nothing a previous account left on this
+      // browser shows before this account's own data loads.
+      clearPersistedQueryCache();
       const normalizedAuth = writeStoredAuth({
         ...response,
         token: response?.token || response?.accessToken || null,
@@ -232,7 +235,7 @@ export default function App() {
     clearStoredAuth();
     clearPersistedQueryCache();
     setAuth(null);
-    toast('Logged out successfully');
+    toast.success('Logged out successfully');
     if (endingAuth) adminApi.logout(endingAuth);
   };
 

@@ -13,7 +13,13 @@ vi.mock('@/hooks/use-operations', () => ({
   useReviewVehicleRequest: vi.fn(),
   useUpdateVehicle: vi.fn(),
 }));
-vi.mock('sonner', () => ({ toast: vi.fn() }));
+vi.mock('sonner', () => {
+  // toast.success / toast.error land on the same spy, so tests can assert the message.
+  const toast = vi.fn();
+  toast.success = (...args) => toast(...args);
+  toast.error = (...args) => toast(...args);
+  return { toast };
+});
 // Every organization, for the vehicle edit picker.
 vi.mock('@/hooks/use-enrollment-schema', () => ({ useOrganizations: vi.fn() }));
 

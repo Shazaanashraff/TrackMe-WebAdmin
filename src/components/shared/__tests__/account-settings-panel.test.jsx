@@ -11,7 +11,13 @@ vi.mock('react-router-dom', async () => {
 });
 
 vi.mock('@/hooks/use-profile', () => ({ useUpdateOwnProfile: vi.fn() }));
-vi.mock('sonner', () => ({ toast: vi.fn() }));
+vi.mock('sonner', () => {
+  // toast.success / toast.error land on the same spy, so tests can assert the message.
+  const toast = vi.fn();
+  toast.success = (...args) => toast(...args);
+  toast.error = (...args) => toast(...args);
+  return { toast };
+});
 
 import { useUpdateOwnProfile } from '@/hooks/use-profile';
 import { toast } from 'sonner';
