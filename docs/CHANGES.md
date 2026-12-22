@@ -945,6 +945,15 @@ Feeds [`CHANGELOG.md`](../CHANGELOG.md) at release time — see [`guides/RELEASI
 
 ---
 
+## 2026-12-22 — Deploy steps written down
+- **Branch:** claude/project-thread-2yu7g9
+- **Modules touched:** docs only ([processes/RELEASING.md](processes/RELEASING.md))
+- **What changed:** the "Deploy" section now records the two Vercel projects, which one serves `pingo.lk`, how a merge to `main` goes live, previews, build-time variable names (no values) and how to roll back. Anything not confirmable from the repo or project settings is marked "(unconfirmed)".
+- **Why:** the deploy steps were never written down.
+- **Tests:** none — docs only.
+- **Docs updated:** processes/RELEASING.md.
+- **Follow-ups / known issues:** the second Vercel project `track-me-web-admin` has no variables set and may be an old copy.
+
 ## 2026-11-04 - Custom routes v2: Custom routes page, review and confirm
 - **Branch:** main
 - **Modules touched:** [CUSTOM_ROUTES](modules/CUSTOM_ROUTES.md) (new), vehicles page
