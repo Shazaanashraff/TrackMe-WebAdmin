@@ -540,9 +540,34 @@ export async function mockManagerPortalData(page: Page) {
     ],
   })));
 
-  await page.route(/\/api\/manager\/drivers\/[^/]+\/enrollment-key$/, (route) => route.fulfill(json({
+  // Shuttle services: Anushka and NB-1234 run one ready service, so the
+  // Drivers and Vehicles pages render a "View details" link that opens the
+  // shared service dialog (src/pages/VehicleAssignment.jsx). The enrollment
+  // key lives there, behind Show key, since keys belong to services now.
+  await page.route('**/api/manager/shuttles', (route) => route.fulfill(json({
     success: true,
-    data: { enrollmentKey: 'TMD-AAAA-BBBB-CCCC', canRevert: false },
+    assignmentEnabled: true,
+    data: [{
+      _id: 'svc-1',
+      name: 'Morning Shuttle A',
+      status: 'ACTIVE',
+      ready: true,
+      assignmentVersion: 1,
+      serviceType: 'UNIVERSITY',
+      organization: { _id: 'org-1', name: 'Royal Institute of Technology' },
+      enrollmentMode: 'APPROVAL',
+      routeId: 'PUB-1',
+      dropRouteId: null,
+      riderCount: 12,
+      pendingCount: 3,
+      currentVehicle: { _id: 'veh-1', vehicleId: 'VEH-001', numberPlate: 'NB-1234' },
+      currentDriver: { _id: 'drv-1', name: 'Anushka Wickramasinghe' },
+    }],
+  })));
+
+  await page.route(/\/api\/manager\/shuttles\/[^/]+\/enrollment-key$/, (route) => route.fulfill(json({
+    success: true,
+    data: { enrollmentKey: 'TMD-AAAA-BBBB-CCCC', canRevert: true },
   })));
 
   await page.route('**/api/manager/vehicles/live', (route) => route.fulfill(json({

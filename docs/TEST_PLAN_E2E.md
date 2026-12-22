@@ -14,7 +14,7 @@ Run with `npm run test:e2e` (`npx playwright install chromium` once first). Per-
 | `e2e/enrollment-form-guard.spec.ts` | super-admin | The enrollment form loads on the real data router and blocks leaving with unsaved changes. |
 | `e2e/custom-routes.spec.ts` | manager | Create a vehicle with a custom (driver-recorded) route; review, name and confirm a recorded route. |
 | `e2e/enrollment-tabs.spec.ts` | manager | The Pending / Enrolled / Declined tab row never scrolls (issue #144). |
-| `e2e/responsive-manager.spec.ts` | manager | Every manager page free of horizontal overflow at 375x800, light and dark. |
+| `e2e/responsive-manager.spec.ts` | manager | Every manager page free of horizontal overflow at 375x800, light and dark, plus the service dialog with its enrollment key revealed. |
 | `e2e/touch-targets.spec.ts` | manager | Every control is at least 44px and 8px apart on a coarse pointer at 375x800. |
 | `e2e/landing.spec.ts` | public | The landing page at `/`: hero film, story film, nav, opening, smooth scrolling, phone layouts, signed-in redirect. |
 

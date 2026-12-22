@@ -18,6 +18,19 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-12-22 — Remove the dead manager invite page; fix the enrollment-key browser test
+- **Branch:** claude/project-thread-2yu7g9
+- **Modules touched:** [AUTH](modules/AUTH.md), [BUSES](modules/BUSES.md), [ACCOUNTS](modules/ACCOUNTS.md)
+- **What changed:**
+  - Removed the `/activate` invite page (`ActivateAccountPage.jsx`), its route, its test, and `adminApi.validateAccountSetup` / `completeAccountSetup`. The backend no longer issues manager setup links, so nothing could reach it. An old `/activate` link now goes to the login form like any unknown path (new App test).
+  - The phone-width browser test that revealed enrollment keys still looked for "Show key" on the Drivers list; keys moved into the shared service dialog on 2026-12-20. It now opens a driver's service dialog from "View details" and checks the revealed key row there. `mockManagerPortalData` serves one shuttle service and the shuttle key endpoint instead of the removed per-driver key endpoint.
+  - Added component tests for the dialog's key buttons (Show/Hide, Copy, Replace key, Restore previous key), which had none.
+- **Why:** dead code after the backend stopped sending invite links; a browser test checking a page that no longer has the button.
+- **Contract impact:** the web admin no longer calls `POST /api/auth/account-setup/validate` or `/complete` (being removed on the backend separately). No other change.
+- **Tests:** removed `src/pages/__tests__/ActivateAccountPage.test.jsx`; added `src/pages/__tests__/VehicleAssignment.key.test.jsx` and an `/activate` case in `src/__tests__/App.test.jsx`; rewrote the key case in `e2e/responsive-manager.spec.ts` (parses and lists; not run here, no Playwright browser could be downloaded).
+- **Docs updated:** AUTH.md, BUSES.md, ACCOUNTS.md, CLAUDE.md, docs/README.md, DESIGN_TOKENS.md, TEST_PLAN_E2E.md, TESTING_GUIDE rows; `scripts/check-docs.mjs` drops `ActivateAccountPage`.
+- **Follow-ups / known issues:** run `npm run test:e2e` where Chromium is installed to confirm the rewritten browser test.
+
 ## 2026-12-22: Live tracking no longer shows a missing speed as 0 km/h
 - **Branch:** claude/project-thread-uthd8v
 - **Modules touched:** live tracking ([TRACKING.md](modules/TRACKING.md))

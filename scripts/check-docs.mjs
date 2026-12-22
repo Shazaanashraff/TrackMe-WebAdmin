@@ -36,7 +36,7 @@ function git(...a) {
 /** Path globs that belong to each module doc. A file may match several. */
 const MODULES = [
   { doc: 'docs/modules/AUTH.md', label: 'auth', match: [
-    /LoginPage/, /ForgotPassword/, /ActivateAccountPage/, /^src\/lib\/authSession/,
+    /LoginPage/, /ForgotPassword/, /^src\/lib\/authSession/,
     /^src\/lib\/forgotPasswordSession/, /^src\/hooks\/use-refresh/, /^src\/components\/auth\//,
   ]},
   { doc: 'docs/modules/DASHBOARD.md', label: 'dashboard', match: [

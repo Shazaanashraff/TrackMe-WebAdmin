@@ -68,7 +68,7 @@ src/
                                  ManagerTracking, ManagerAccounts (Drivers), ManagerRequests,
                                  ManagerSettings; VehicleAssignment is the shuttle-service dialog
                                  both Vehicles and Drivers open from ?service= / ?vehicle= / ?driver=
-                    public       Login, ForgotPassword{Request,Verify,Reset}, ActivateAccount,
+                    public       Login, ForgotPassword{Request,Verify,Reset},
                                  NotFound, StyleGuide (dev build only)
   hooks/            TanStack Query hooks: use-dashboard, use-managers, use-operations,
                     use-system-routes, use-vehicles, use-drivers, use-shuttles,

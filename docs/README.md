@@ -12,7 +12,7 @@ The documentation map for web-admin. [`../CLAUDE.md`](../CLAUDE.md) routes you h
 - **[modules/APP_RELEASES.md](modules/APP_RELEASES.md)** — super-admin registry of driver/rider
   app builds at `/releases`, and the public `GET /api/app-releases/latest` endpoint the landing
   page reads for live download links.
-- **[modules/AUTH.md](modules/AUTH.md)** — login, forgot-password, account activation, session and
+- **[modules/AUTH.md](modules/AUTH.md)** — login, forgot-password, session and
   role gate.
 - **[modules/BUSES.md](modules/BUSES.md)** — the manager's Vehicles page, including shuttle services
   (vehicle + driver assignment, enrollment key).
