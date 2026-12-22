@@ -25,17 +25,16 @@ rider disappear from the portal entirely, and a rider who redeemed a *public* dr
 visible in the first place, because they are written straight to `ACTIVE` and never queued. The
 manager therefore had no way to answer "who rides with this driver". The **Enrolled** tab is that
 answer, `?driver=` narrows it to one driver, and **Remove** is the manager-side counterpart to a
-rider leaving. The Drivers page reaches it through a Riders count per driver
-(`ManagerAccountsPage`), which comes from `riders: { active, pending }` on
-`GET /api/manager/drivers`.
+rider leaving. A shuttle service's "View passengers" link (in `VehicleAssignment.jsx`, see
+[`BUSES.md`](BUSES.md) §5b) opens it as `?status=ACTIVE&shuttle=<id>`.
 
 ## 2. Key files (one job each)
 
 | File | Responsibility |
 |---|---|
 | `src/pages/ManagerRequestsPage.jsx` | The page, tabbed **Pending / Enrolled / Declined**. `DataTable` of the rows for the selected status; Passenger/Account/Organization details/Driver/Driver ID columns, then Requested (Pending) or Enrolled/Declined from `decidedAt` (the rest). The Organization details column renders the backend's labelled `organizationDetails`, falling back to the raw `organizationValues` map. Pending rows offer Approve/Decline, Enrolled rows offer Remove; all three open the same shared `ConfirmDialog`. `passengerLabel()` disambiguates a managed profile in the dialog title. Tab and driver filter both live in the URL (`?status=`, `?driver=`). |
-| `src/hooks/use-enrollment-requests.js` | `useEnrollmentRequests(status, driverId)`, `useEnrollmentRequestCount()` (nav badge, disabled for super-admins), `useApproveEnrollmentRequest`/`useRejectEnrollmentRequest`/`useRemoveEnrollment` — a decision invalidates both the list and the count together, and a removal also invalidates `qk.drivers` so the Riders count on the Drivers page follows it down. An unfiltered `PENDING` load also writes its length straight into the count cache, and the count query itself polls every `ENROLLMENT_COUNT_POLL_MS` (30s) and refetches on window focus, so the nav badge stays live without a reload. |
-| `src/api.js` | `getEnrollmentRequests(status, driverId)`, `getEnrollmentRequestCount`, `approveEnrollmentRequest`, `rejectEnrollmentRequest`, `removeEnrollment` — all through the one `adminApi` HTTP layer. |
+| `src/hooks/use-enrollment-requests.js` | `useEnrollmentRequests(status, driverId, shuttleId)`, `useEnrollmentRequestCount()` (nav badge, disabled for super-admins), `useApproveEnrollmentRequest`/`useRejectEnrollmentRequest`/`useRemoveEnrollment` — a decision invalidates the list, the count and the shuttle list (`qk.shuttles.list()`, whose rider counts it changes) together, and a removal also invalidates `qk.drivers`. An unfiltered `PENDING` load also writes its length straight into the count cache, and the count query itself polls every `ENROLLMENT_COUNT_POLL_MS` (30s) and refetches on window focus, so the nav badge stays live without a reload. |
+| `src/api.js` | `getEnrollmentRequests(status, driverId, shuttleId)`, `getEnrollmentRequestCount`, `approveEnrollmentRequest`, `rejectEnrollmentRequest`, `removeEnrollment` — all through the one `adminApi` HTTP layer. |
 | `src/lib/queryKeys.js` | `qk.enrollmentRequests.{list(status, driverId), count(), all()}` — keyed by driver too, so one driver's roster and the full list cache separately. |
 | `src/layout/AppShell.jsx` | Reads `useEnrollmentRequestCount()` to badge the "Enrollments" nav link on every manager screen. The badge still counts PENDING only. |
 
@@ -173,8 +172,9 @@ the shared component's fixed `h-9` (shorter than the tabs) it showed both scroll
 
 ## Filtering the roster (2026-09-23)
 
-The page carries **one** picker, listing `driver name · number plate`, writing the existing
-`?driver=` search param that `useEnrollmentRequests(status, driverId)` already consumed.
+The page carries a driver picker, listing `driver name · number plate`, writing the `?driver=`
+search param, and (since shuttle services, 2026-12-20) a service picker writing `?shuttle=`. Both
+feed `useEnrollmentRequests(status, driverId, shuttleId)`; choosing one clears the other.
 
 **Vehicle and driver are not separable, by design of the data model.** A `DriverEnrollment`
 points at a **driver**; no vehicle is stored on it. A `Vehicle` points at one driver
@@ -188,7 +188,7 @@ A driver with no vehicle reads `· No vehicle` and stays selectable, because the
 students.
 
 The selection lives in the URL, so it survives a tab switch, a reload and a shared link, and
-the Drivers page's riders-count deep link arrives with it already applied. If the driver
+a service's "View passengers" deep link arrives with it already applied. If the driver
 list fails to load, or the manager is offline, the picker disables itself and the roster
 still renders.
 

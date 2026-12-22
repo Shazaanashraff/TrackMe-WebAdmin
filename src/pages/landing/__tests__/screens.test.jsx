@@ -4,7 +4,6 @@ import AppScreen from '../screens/AppScreen';
 import PortalScreen from '../screens/PortalScreen';
 import { playShot } from '../screens/shot';
 import { playPortal } from '../screens/portal';
-import { scrubbed, setFlag, setText } from '../screens/play';
 import { APP_SHOTS, PORTAL_SHOTS } from '../config';
 
 // A timeline stand-in that records what was added to it.
@@ -19,57 +18,6 @@ function fakeTimeline() {
 }
 
 const mount = (Screen, props) => render(<Screen {...props} />).container.firstChild;
-
-describe('play helpers', () => {
-  it('setText changes the words but keeps the same text node, so React is never confused', () => {
-    const p = document.createElement('p');
-    p.textContent = 'before';
-    const node = p.firstChild;
-
-    setText(p, 'after');
-
-    expect(p.textContent).toBe('after');
-    expect(p.firstChild).toBe(node);
-  });
-
-  it('setText fills an empty element and tolerates a missing one', () => {
-    const p = document.createElement('p');
-    setText(p, 'filled');
-    expect(p.textContent).toBe('filled');
-    expect(() => setText(null, 'x')).not.toThrow();
-  });
-
-  it('setFlag writes "true" or "false", and only when the value changes', () => {
-    const el = document.createElement('div');
-    const set = vi.spyOn(el, 'setAttribute');
-
-    setFlag(el, 'data-on', true);
-    setFlag(el, 'data-on', true);
-    setFlag(el, 'data-on', false);
-
-    expect(el.getAttribute('data-on')).toBe('false');
-    expect(set).toHaveBeenCalledTimes(2);
-    expect(() => setFlag(null, 'data-on', true)).not.toThrow();
-  });
-
-  it('scrubbed paints the opening frame at once, then again from the timeline as it plays', () => {
-    const tl = fakeTimeline();
-    const paint = vi.fn();
-
-    scrubbed(tl, 2, 0.5, paint);
-
-    expect(paint).toHaveBeenCalledTimes(1);
-    expect(paint).toHaveBeenCalledWith(0);
-    const [state, vars, position] = tl.calls[0].args;
-    expect(vars.duration).toBe(0.5);
-    expect(vars.ease).toBe('none');
-    expect(position).toBe(2);
-
-    state.p = 0.4;
-    vars.onUpdate();
-    expect(paint).toHaveBeenLastCalledWith(0.4);
-  });
-});
 
 describe('the app screens (real captures of the driver app)', () => {
   it('shows each capture as a picture that fills the phone, with a description of what it is', () => {

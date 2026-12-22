@@ -18,6 +18,20 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-12-22 — Stale docs and legacy code cleanup
+- **Branch:** claude/project-thread-2yu7g9
+- **Modules touched:** [ACCOUNTS](modules/ACCOUNTS.md), [BUSES](modules/BUSES.md), [DASHBOARD](modules/DASHBOARD.md), [OPERATIONS](modules/OPERATIONS.md), [ENROLLMENT_REQUESTS](modules/ENROLLMENT_REQUESTS.md), [APP_RELEASES](modules/APP_RELEASES.md), [LANDING](modules/LANDING.md)
+- **What changed:**
+  - Removed code nothing imported: shared `StatCard`, `ExportMenu`, `CopyField`, `StepRail` (and the three that had tests), landing `screens/play.js` (and its test block), the Vite template's `src/assets/react.svg`; unused hooks `useAppReleases`, `useAssignVehiclesToManager`, `useManagerVehicle`, `useResetVehicleAccountPassword`, the `adminApi` methods only they called (`getAppReleases`, `assignVehiclesToManager`, `getManagerVehicleById`, `resetManagerVehicleAccountPassword`) plus the never-called `getVehicleRoutes`, and query keys `qk.vehicles.byId` / `qk.appReleases.list`.
+  - Removed finished or never-followed plans: `docs/PROGRESS.md`, `RESTRUCTURE_PLAN.md`, `SELF_CONTAINED_CHECKLIST.md`, `TEST_PLAN_UNIT.md`, `testing/WEB_ADMIN_HELPER_REFACTOR_PLAN.md`, `testing/WEB_ADMIN_UNIT_TEST_STRATEGY.md` (all described a `src/helpers/` tree and bus-era API names that do not exist). Moved the 13 ticked todos from `todos/active/` to `todos/complete/`.
+  - Brought docs in line with the code: CLAUDE.md (page/hook lists, map), README, copilot instructions, docs index, DESIGN_TOKENS, RELEASING (Vercel, `dist/` not committed), ADDING_A_TEST/FEATURE, module template, TEST_PLAN_E2E (now the real spec list), TEST_PLAN_INTEGRATION; ACCOUNTS and BUSES rewritten for the 2026-12-20 move of enrollment keys and assignment into the shuttle-service dialog (`VehicleAssignment.jsx`), which shipped without doc updates; DASHBOARD and OPERATIONS for the rebuilt pages (no stat cards).
+  - `scripts/check-docs.mjs` module map points at real files again (it still matched `ManagerBusesPage`/`use-buses`) and covers the newer module docs.
+- **Why:** owner asked for stale documentation and legacy code to be cleaned up.
+- **Contract impact:** none. The removed `adminApi` methods were never called; their backend endpoints are untouched.
+- **Tests:** deleted `stat-card`, `export-menu`, `copy-field` tests and the `play helpers` block of `landing/__tests__/screens.test.jsx`. Not run in this session (no `node_modules`); CI runs lint and build.
+- **Docs updated:** listed above; TESTING_GUIDE rows fixed (paths to moved tests, rows for removed code dropped, rows for `VehicleAssignment.test.jsx` and `use-service-keys.test.jsx`).
+- **Follow-ups / known issues:** `e2e/responsive-manager.spec.ts` "revealed enrollment keys do not overflow" still looks for Show key on `/manager/accounts`, which no longer has one, so it will fail until rewritten against the service dialog. The old "Show key disabled offline for a key not yet viewed" gate did not move with the key. `ShuttleKey`'s controls have no RTL test.
+
 ## 2026-12-16: Managers see Pickup and Drop on custom routes
 - **Branch:** feat/manager-pickup-drop
 - **Modules touched:** custom routes, vehicles table ([CUSTOM_ROUTES.md](modules/CUSTOM_ROUTES.md))

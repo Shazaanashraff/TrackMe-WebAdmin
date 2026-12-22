@@ -1,6 +1,6 @@
 # OPERATIONS — Web Admin
 
-Super-admin operational view: system overview, per-manager drill-down, pending bus requests, and
+Super-admin operational view: system overview, per-manager drill-down, pending vehicle requests, and
 the audit log.
 
 **Status:** `SHIPPED`
@@ -19,7 +19,7 @@ the audit log.
 
 ## 1. Purpose
 
-Give a super-admin a system-wide picture: what's happening across all managers, which bus requests
+Give a super-admin a system-wide picture: what's happening across all managers, which vehicle requests
 are waiting, and an auditable record of privileged actions. Manager-scoped fleet work lives in
 [`BUSES.md`](BUSES.md); this page sits above it.
 
@@ -27,8 +27,8 @@ are waiting, and an auditable record of privileged actions. Manager-scoped fleet
 
 | File | Responsibility |
 |---|---|
-| `src/pages/OperationsPage.jsx` | The page. Reads `useSearchParams`, so tab/filter state is URL-addressable. Composes `StatCard`, `DataTable`, `AsyncSection`, `StatusBadge`, `RelativeTime`, `Money`, `ConfirmDialog`, `FormDialog`. |
-| `src/hooks/use-operations.js` | `useOperationsOverview()`, `useOperationManagerDetail(managerId)` (gated on `managerId`), `usePendingBusRequests(params)`, `useAuditLogs(params)`. |
+| `src/pages/OperationsPage.jsx` | The page. Reads `useSearchParams`, so tab/filter state is URL-addressable. Composes `DataTable`, `AsyncSection`, `StatusBadge`, `RelativeTime`, `StaleChip`, `ConfirmDialog`, `FormDialog`, `OrganizationPicker`. |
+| `src/hooks/use-operations.js` | `useOperationsOverview()`, `useOperationManagerDetail(managerId)` (gated on `managerId`), `usePendingVehicleRequests(params)`, `useAuditLogs(params)`, `useReviewVehicleRequest()`, `useUpdateVehicle()`. |
 | `src/components/shared/*` | The shared table/state/format primitives above — reuse them rather than hand-rolling. |
 
 ## 3. Data flow
@@ -36,20 +36,21 @@ are waiting, and an auditable record of privileged actions. Manager-scoped fleet
 ```
 OperationsPage ──> useOperationsOverview()      ──> adminApi.getOperationsOverview()
               ├──> useOperationManagerDetail(id) ──> adminApi.getOperationManagerDetail(id)
-              ├──> usePendingBusRequests(params) ──> adminApi.getPendingBusRequests(params)
+              ├──> usePendingVehicleRequests(params) ──> adminApi.getPendingVehicleRequests(params)
               └──> useAuditLogs(params)          ──> adminApi.getAuditLogs(params)
 ```
 
 All four go through `src/api.js` (`adminApi`). Query keys come from `qk.operations.*` and
-`qk.busRequests.pending`.
+`qk.vehicleRequests.pending`.
 
 ## 4. Contracts
 
 | Kind | Name | Notes |
 |---|---|---|
-| REST | `getOperationsOverview()` | System-wide aggregates for the stat cards. |
+| REST | `getOperationsOverview()` | Per-manager aggregates for the manager overview table. |
 | REST | `getOperationManagerDetail(managerId)` | Per-manager drill-down; query disabled until a manager is selected. |
-| REST | `getPendingBusRequests(params)` | Manager bus requests awaiting a decision (`ManagerBusRequest` on the backend). |
+| REST | `getPendingVehicleRequests(params)` | Manager vehicle requests (create / delete) filtered by status (`ManagerVehicleRequest` on the backend). |
+| REST | `reviewVehicleRequest(requestId, payload)` | Approve or reject one request (`PATCH /api/super-admin/vehicle-requests/:id/review`). |
 | REST | `getAuditLogs(params)` | Privileged-action log (`ManagerAuditLog` on the backend). |
 
 Backend side: [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md).
@@ -134,7 +135,7 @@ The four sections (overview, manager detail, pending requests, audit log) fail i
 
 - Each `DataTable` shows its calm `OfflineCard` (or cached rows + amber strip) instead of a red
   `ErrorState` — so a dropped wifi is three calm cards plus the one app-wide `OfflineBanner`, not
-  three red boxes. The stat cards render `stale`/`asOf`.
+  three red boxes.
 - Review (Approve / Reject) and the vehicle-edit dialog gate on `!isOnline`
   (`confirmDisabled`/`submitDisabled`). The Vehicle Requests card carries a `StaleChip`, `loud` on
   the PENDING filter.
