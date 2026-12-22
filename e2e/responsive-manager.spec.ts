@@ -123,12 +123,16 @@ for (const theme of ['light', 'dark'] as const) {
 
 /**
  * The revealed enrollment key is the tightest row in the portal: an
- * 18-character key that must not break mid-token, plus a lock glyph and the
- * Copy and Hide buttons. Together they exceed the card width, so the row wraps
- * (ManagerAccountsPage.jsx, EnrollmentKeyCell). Show keys explicitly, because
- * they are hidden by default and the page-level test never reveals one.
+ * 18-character key that must not break mid-token, plus the Hide, Copy,
+ * Replace key and Restore previous key buttons. Together they exceed a phone's
+ * width, so the row has to wrap (VehicleAssignment.jsx, ShuttleKey).
+ *
+ * Keys belong to shuttle services, so they live in the shared service dialog,
+ * not on the Drivers list. Open it the way a manager does, from the driver's
+ * "View details" link, then reveal the key, because it is hidden by default
+ * and the page-level test never opens the dialog.
  */
-test('revealed enrollment keys do not overflow their card at 375x800', async ({ page }) => {
+test('a revealed enrollment key in the service dialog does not overflow at 375x800', async ({ page }) => {
   await loginAsManager(page);
   await mockManagerBackend(page);
   await mockManagerPortalData(page);
@@ -136,20 +140,28 @@ test('revealed enrollment keys do not overflow their card at 375x800', async ({ 
   await page.goto('/manager/accounts');
   await page.waitForLoadState('networkidle');
 
-  const showKeyButtons = page.getByRole('button', { name: /show key/i });
-  const count = await showKeyButtons.count();
-  expect(count, 'expected at least one driver with a hidden key').toBeGreaterThan(0);
+  // The table and the phone card list both carry the link; only one is shown.
+  await page.getByRole('link', { name: /view details for anushka wickramasinghe/i })
+    .filter({ visible: true }).first().click();
 
-  for (let i = 0; i < count; i += 1) {
-    // Each reveal re-renders the list, so re-resolve the first still-hidden one.
-    await page.getByRole('button', { name: /show key/i }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'NB-1234' });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/[?&]service=svc-1/);
+
+  // Hidden until asked for: dots, no key, no Copy.
+  await expect(dialog.getByText('TMD-AAAA-BBBB-CCCC')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Copy' })).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: 'Show key' }).click();
+
+  await expect(dialog.getByText('TMD-AAAA-BBBB-CCCC')).toBeVisible();
+  for (const name of ['Hide key', 'Copy', 'Replace key', 'Restore previous key']) {
+    await expect(dialog.getByRole('button', { name })).toBeVisible();
   }
 
-  await expect(page.getByText('TMD-AAAA-BBBB-CCCC').first()).toBeVisible();
-
   const mainOverflow = await page.locator('main').evaluate((el) => el.scrollWidth - el.clientWidth);
-  expect(mainOverflow, 'revealed keys made <main> scroll sideways').toBeLessThanOrEqual(1);
-  expect(await overflowOffenders(page), 'revealed keys overflow').toEqual([]);
+  expect(mainOverflow, 'revealed key made <main> scroll sideways').toBeLessThanOrEqual(1);
+  expect(await overflowOffenders(page), 'revealed key overflows').toEqual([]);
 
-  await page.screenshot({ path: '.playwright-shots/drivers-keys-revealed-375.png', fullPage: false });
+  await page.screenshot({ path: '.playwright-shots/service-dialog-key-revealed-375.png', fullPage: false });
 });

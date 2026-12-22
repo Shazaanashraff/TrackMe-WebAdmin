@@ -9,7 +9,7 @@ The portal has two token sets while it finishes moving from MUI to Radix + Tailw
 - **MUI theme (this page):** `src/theme.js`'s `buildTheme(mode)`, applied by `ColorModeProvider`
   (`src/theme/ColorMode.jsx`, mounted in `src/main.jsx`) with `<ThemeProvider>` + `<CssBaseline />`.
   The same provider toggles the `.dark` class on `<html>`, so one switch drives both sets. MUI is
-  now used mainly by the auth pages (`components/auth/`, Login, ForgotPassword*, ActivateAccount).
+  now used mainly by the auth pages (`components/auth/`, Login, ForgotPassword*).
 
 Consume MUI tokens through `theme.palette.*` / `theme.custom.*` (e.g. `const theme = useTheme()` or
 an `sx={(theme) => ({...})}` callback). Do not hardcode hex literals in pages/components.

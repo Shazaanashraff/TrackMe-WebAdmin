@@ -137,4 +137,5 @@ Page specifics: below `md` the driver directory renders a card per driver — na
 `Badge` and the actions `DropdownMenu`, then Driver ID, phone, organization and vehicle as a
 label/value list, the email on its own full-width line (it is one long unbreakable token), and a
 full-width "Assign vehicle" / "View details" button. The email has no desktop column but is kept
-on the card and in the edit dialog.
+on the card and in the edit dialog. The same spec opens a driver's service dialog from that
+"View details" button and reveals the enrollment key, the portal's tightest row.

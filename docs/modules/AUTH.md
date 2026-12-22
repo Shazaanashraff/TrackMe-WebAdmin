@@ -15,8 +15,10 @@ or bounces to `/login` if there's no valid session at all.
 Authenticate a manager or super-admin, keep them signed in across reloads (with a Remember-me
 choice of `localStorage` vs `sessionStorage`), silently refresh an access token in the background,
 and surface a login failure's *actual* cause (wrong credentials vs a deactivated account) rather
-than one generic string. Forgot/reset-password and first-login account activation are the same
-identity system, reached from `LoginPage` or a driver-code-style activation link.
+than one generic string. Forgot/reset-password is reached from `LoginPage`. There is no invite or
+first-login activation page: the backend no longer issues manager setup links, so the old
+`/activate` page (`ActivateAccountPage`) and its `account-setup` API calls were removed on
+2026-12-22, and `/activate` now falls through like any other unknown path.
 
 ## 2. Key files
 
@@ -25,7 +27,6 @@ identity system, reached from `LoginPage` or a driver-code-style activation link
 | `src/App.jsx` | `LoginShell` (login submission, role validation, post-login navigation), top-level `App` (session hydration + silent refresh on load, logout with server revocation, profile patches to the stored user), `ProtectedShell` (role-branched route trees + the auth gate). |
 | `src/pages/LoginPage.jsx` | The login form; renders whatever `error` string `LoginShell` passes it verbatim, no message processing of its own. |
 | `src/pages/ForgotPasswordRequestPage.jsx` / `ForgotPasswordVerifyPage.jsx` / `ForgotPasswordResetPage.jsx` | The 3-step OTP reset flow; persist `email`/`resetToken` to `sessionStorage` (`lib/forgotPasswordSession.js`) so a refresh mid-flow doesn't restart it. |
-| `src/pages/ActivateAccountPage.jsx` | First-login password activation for an account created by an admin. |
 | `src/lib/authSession.js` | `readStoredAuth`/`writeStoredAuth`/`clearStoredAuth` (Remember-me storage), `getJwtPayload`/`isJwtExpired` (client-side JWT decode, no signature check — expiry only). |
 | `src/hooks/use-refresh.js` | `useRefreshData()` — invalidates every active TanStack Query cache; used by the Topbar manual refresh control, unrelated to token refresh. |
 | `src/api.js` | The one HTTP layer. Owns the bearer token attach, the 401 retry-after-refresh flow, and `REFRESH_EXEMPT_PATHS` (login/refresh/logout/forgot-password — endpoints a refresh attempt would be pointless or recursive for). |
@@ -144,16 +145,16 @@ Backend side: [`AUTH.md`](../../../backend/docs/modules/AUTH.md) — four-collec
 |---|---|---|
 | Unit | `src/__tests__/App.test.jsx` | role-gated routing, login submission incl. distinct wrong-password vs deactivated-account messages (issue #70), session hydration/silent-refresh, logout. |
 | Unit | `src/__tests__/api.test.js` | `request()`'s error surfacing, token-refresh retry gating, single-flight refresh, proactive refresh. |
-| Unit | `src/pages/__tests__/ForgotPasswordVerifyPage.test.jsx`, `ForgotPasswordResetPage.test.jsx`, `ForgotPasswordRequestPage.test.jsx`, `ActivateAccountPage.test.jsx` | the OTP reset flow and first-login activation, including refresh-survival via `sessionStorage`. |
+| Unit | `src/pages/__tests__/ForgotPasswordVerifyPage.test.jsx`, `ForgotPasswordResetPage.test.jsx`, `ForgotPasswordRequestPage.test.jsx` | the OTP reset flow, including refresh-survival via `sessionStorage`. |
 | Unit | `src/pages/__tests__/LoginPage.test.jsx` | mobile decorative background map — a second, `aria-hidden`/`pointer-events: none` copy of `SriLankaRouteMap` renders behind the form on mobile viewports (issue #79); the desktop side panel's map stays the only one reachable by role, so `getByRole('img', ...)` queries against it are unaffected. |
 | e2e (Playwright) | `e2e/login.spec.ts` | the real login form, typed and submitted (not the `loginAsManager`/`loginAsSuperAdmin` shortcut), for both roles this portal serves, plus the invalid-credentials, unsupported-role, and session-expiry-redirect cases (issue #28). |
 | e2e (Playwright) | `e2e/password-reset.spec.ts` | the full 3-screen forgot-password journey as one continuous flow, plus an expired code and a mid-flow refresh (issue #28). |
 
 ## 7a. Offline behaviour (Offline & Caching Audit §7)
 
-LoginPage, the three ForgotPassword steps, and ActivateAccountPage each call `useOnlineStatus()`
+LoginPage and the three ForgotPassword steps each call `useOnlineStatus()`
 and, while `navigator.onLine` is false, disable their submit button and show a warning `Alert`
-("You need a connection to sign in.", etc.). The expiring-code pages (verify, reset, activate) add
+("You need a connection to sign in.", etc.). The expiring-code pages (verify, reset) add
 a "don't wait — the code expires" note. **Auth submits are never queued** — the user must see the
 real result (including "email already taken" / an expired token).
 

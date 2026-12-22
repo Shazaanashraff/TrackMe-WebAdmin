@@ -111,6 +111,17 @@ describe('App — unauthenticated', () => {
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Manager Email/i)).toHaveAttribute('placeholder', 'manager@pingo.lk');
   });
+
+  // The old manager invite page at /activate was removed: the backend no longer
+  // issues setup links. An old link now lands on the login form like any other
+  // unknown path, with no password-setup form.
+  it('sends an old /activate invite link to the login form, not a password-setup page', async () => {
+    renderApp('/activate?token=old-invite-token');
+
+    expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.queryByText(/activate your account/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/new password/i)).not.toBeInTheDocument();
+  });
 });
 
 describe('App — LoginShell', () => {
