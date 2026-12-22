@@ -1,13 +1,9 @@
 # Releasing — web-admin
 
-A static Vite build. The repo has a `vercel.json` (a single SPA rewrite, so every path serves
-`index.html`), which points to **Vercel** as the host, but how the Vercel project is connected
-(Git integration, which branch deploys, who owns it) is **not recorded here**. CI
+A static Vite build, hosted on **Vercel**. Vercel's GitHub integration builds every push: each
+branch gets a preview deployment, and a push to `main` becomes the live site. CI
 (`.github/workflows/ci.yml`) runs lint and build on every push; it does not deploy.
 `package.json` is still at version `0.0.0`.
-
-> **Fill this in.** Whoever owns the Vercel project should replace the "Deploy" section below
-> with the real steps.
 
 ---
 
@@ -39,11 +35,40 @@ npm run build
 
 ## Deploy
 
-> **To be documented.** Record here: the Vercel project, how a build gets there, and how to roll
-> back. Build-time environment variables: `VITE_API_URL`, `VITE_GOOGLE_MAPS_KEY` (see
-> [`SETUP.md`](SETUP.md)); Vite bakes them into the bundle, so set them in the host's
-> Production environment and redeploy after a change. Also set a real version in `package.json` (currently `0.0.0`) so releases are
-> identifiable.
+What the repo and the Vercel projects show (read 2026-12-22). Items marked **(unconfirmed)**
+could not be checked from the repo or the project settings.
+
+**Vercel projects.** Two Vercel projects build this repo, both framework preset `vite`, Node 24.x:
+
+| Project | Domains | Build-time variables set |
+|---|---|---|
+| `trackme-webadmin` | `pingo.lk`, `www.pingo.lk`, `trackme-webadmin.vercel.app` | `VITE_API_URL` (Production), `VITE_GOOGLE_MAPS_KEY` (Production), `VITE_SANDBOX_API_URL` (Production + Preview) |
+| `track-me-web-admin` | `track-me-web-admin.vercel.app` | none |
+
+`trackme-webadmin` is the one behind the public domain. `track-me-web-admin` has no variables, so
+its builds point at the default API address and have no map key; it looks like an older copy
+**(unconfirmed: whether anyone still uses it)**.
+
+**How a release gets live.**
+1. Merge to `main` (see [`BRANCHING_AND_PRS.md`](BRANCHING_AND_PRS.md)). Each project's `main`
+   branch domain (`…-git-main-…vercel.app`) shows it deploys `main` to Production
+   **(unconfirmed: the Production branch setting itself)**.
+2. Vercel runs the preset build: `npm install` then `npm run build` (`vite build`), and serves
+   `dist/`. `vercel.json` adds one rewrite so every path serves `index.html` (client-side routes).
+3. Check the deployment in the Vercel dashboard, then open `https://pingo.lk` and sign in.
+
+**Previews.** Every pushed branch and pull request gets a preview URL; the Vercel bot posts it on
+the pull request. Preview deployments sit behind Vercel's login (deployment protection is on for
+everything except the custom domains).
+
+**Environment variables.** Vite bakes `VITE_*` values into the bundle at build time, so after
+changing one in the Vercel project's **Production** environment, redeploy for it to take effect.
+Names and meanings are in [`SETUP.md`](SETUP.md). Never commit real values.
+
+**Roll back.** In the Vercel dashboard, open the project's Deployments, pick the last good
+Production deployment and use "Promote" (or "Instant Rollback") **(unconfirmed: never done for this
+project, steps are Vercel's standard ones)**. Then revert the bad change on `main` so the next push
+doesn't bring it back.
 
 ## Version + record
 
@@ -54,4 +79,4 @@ npm run build
    git tag -a v<version> -m "web-admin v<version>"
    git push origin v<version>
    ```
-4. Sync the submodule pointer in the umbrella repo.
+4. If the umbrella repo that holds all four apps as submodules is still in use, update its pointer to this release **(unconfirmed: whether that repo is still used)**.
