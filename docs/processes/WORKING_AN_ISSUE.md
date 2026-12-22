@@ -45,7 +45,7 @@ npm run test:e2e   # playwright — run when the change touches a page or flow, 
 - Run every command listed in the issue's "Regression tests required" checklist.
 - That checklist is a **floor, not a ceiling** — if the change touches something it didn't
   anticipate (a new manager/super-admin scoping branch, an API contract), add the test per
-  [`ADDING_A_TEST.md`](ADDING_A_TEST.md) and run it too.
+  [`ADDING_A_TEST.md`](../testing/ADDING_A_TEST.md) and run it too.
 - **Manager scoping is not cosmetic** — any change touching a manager-facing page needs a
   regression check that a manager still only ever sees their own resources.
 - Can't get a listed check green and the fix is genuinely out of scope for this issue? Say so in
@@ -92,7 +92,7 @@ restate the regression checklist with boxes actually checked, not a bare "tests 
 - [ ] Branch `issue/<N>-<slug>`.
 - [ ] Change follows [`ADDING_A_FEATURE.md`](ADDING_A_FEATURE.md).
 - [ ] Every regression test in the issue's checklist ran green, plus anything
-      [`ADDING_A_TEST.md`](ADDING_A_TEST.md) called for on top of it.
+      [`ADDING_A_TEST.md`](../testing/ADDING_A_TEST.md) called for on top of it.
 - [ ] Manager/super-admin scoping unaffected (or explicitly, correctly changed).
 - [ ] PR body has `Closes #<N>` and the checked-off regression list.
 - [ ] CI green on the PR.

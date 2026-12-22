@@ -35,7 +35,7 @@ first-login activation page: the backend no longer issues manager setup links, s
 
 ```
 LoginShell.handleLogin ──> adminApi.login(email, password, rememberMe) ──> POST /api/auth/login
-  success → writeStoredAuth() → navigate to role's dashboard
+  success → clearPersistedQueryCache() → writeStoredAuth() → navigate to role's dashboard
   failure → setError(err.message) → LoginPage renders it verbatim
 
 App mount ──> readStoredAuth() ──> if refreshToken present ──> adminApi.refreshSession()
@@ -43,8 +43,20 @@ App mount ──> readStoredAuth() ──> if refreshToken present ──> admin
   rejected (err.status 401/403) → clearStoredAuth() → back to /login
   network/other failure → keep the stored session, don't log out on a blip
 
-Sign out ──> clearStoredAuth() at once ──> adminApi.logout(oldTokens), not awaited
+Sign out ──> clearStoredAuth() + clearPersistedQueryCache() at once ──> adminApi.logout(oldTokens), not awaited
+
+Mid-session 401 ──> request() refreshes once and retries
+  refresh rejected (401/403), or the 401 comes back anyway ──> handleUnauthorized():
+    clearStoredAuth() + clearPersistedQueryCache() ──> /login?reason=session_expired
+  refresh got no verdict (offline, 5xx, rate limit) ──> session kept, the error surfaces
 ```
+
+Since 2026-12-22 **any** 401 that a refresh cannot fix ends the session (a revoked session, code
+`SESSION_REVOKED`, or a deleted account, "User not found"), not only a "not authorized" message.
+A 403 ends it only when its code is `SESSION_REVOKED` or its message says the token was refused; a
+plain role refusal leaves the session alone. The sign-in and password-reset calls are exempt,
+because their 401 means a wrong password. Clearing the persisted query cache on every one of these
+paths is what stops the next manager on a shared browser seeing the last one's rows.
 
 ### Refresh-token rotation
 
@@ -61,7 +73,7 @@ caller may spend it:
   profile patches merge into `readStoredAuth()` instead.
 
 Every request goes through `src/api.js`'s single `request()` helper — see
-[`api.js's request() error surfacing (issue #42)`](../TESTING_GUIDE.md) row for the shape it
+[`api.js's request() error surfacing (issue #42)`](../testing/TESTING_GUIDE.md) row for the shape it
 throws on failure.
 
 ## 4. Contracts
@@ -74,7 +86,7 @@ throws on failure.
 | REST | `POST /api/auth/forgot-password/request-otp` / `verify-otp` / `reset` | The 3-step reset flow. |
 | Storage | `admin-auth` (`localStorage` or `sessionStorage`, never both) | Whichever the last `writeStoredAuth(auth, rememberMe)` call chose; `readStoredAuth` checks `localStorage` first, falls back to `sessionStorage`. |
 
-Backend side: [`AUTH.md`](../../../backend/docs/modules/AUTH.md) — four-collection identity model
+Backend side: [`AUTH.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/AUTH.md) — four-collection identity model
 (`User`/`Driver`/`Manager`/`SuperAdmin`), the `login` controller's distinct
 401/403 responses referenced below.
 
@@ -136,7 +148,7 @@ Backend side: [`AUTH.md`](../../../backend/docs/modules/AUTH.md) — four-collec
 - `ProtectedShell`'s role check (`isSuperAdmin`/`isManager`) is a **UI convenience**, not the
   access boundary — every backend endpoint re-checks the role independently. A bug here would be a
   bad user experience, not a security hole.
-- `toast('Logged out successfully')` / `toast('Data refreshed')` in `App.jsx` are unrelated to the
+- `toast.success('Logged out successfully')` / `toast('Data refreshed')` in `App.jsx` are unrelated to the
   auth *logic* — don't confuse them with error surfacing; they're plain confirmations.
 
 ## 7. Tests covering this module
@@ -145,6 +157,7 @@ Backend side: [`AUTH.md`](../../../backend/docs/modules/AUTH.md) — four-collec
 |---|---|---|
 | Unit | `src/__tests__/App.test.jsx` | role-gated routing, login submission incl. distinct wrong-password vs deactivated-account messages (issue #70), session hydration/silent-refresh, logout. |
 | Unit | `src/__tests__/api.test.js` | `request()`'s error surfacing, token-refresh retry gating, single-flight refresh, proactive refresh. |
+| Unit | `src/__tests__/api.auth.test.js` | refresh-token rotation across tabs, `rememberMe` on login, logout revocation, an unrefreshable 401 ending the session and clearing the cache, the sandbox base URL. |
 | Unit | `src/pages/__tests__/ForgotPasswordVerifyPage.test.jsx`, `ForgotPasswordResetPage.test.jsx`, `ForgotPasswordRequestPage.test.jsx` | the OTP reset flow, including refresh-survival via `sessionStorage`. |
 | Unit | `src/pages/__tests__/LoginPage.test.jsx` | mobile decorative background map — a second, `aria-hidden`/`pointer-events: none` copy of `SriLankaRouteMap` renders behind the form on mobile viewports (issue #79); the desktop side panel's map stays the only one reachable by role, so `getByRole('img', ...)` queries against it are unaffected. |
 | e2e (Playwright) | `e2e/login.spec.ts` | the real login form, typed and submitted (not the `loginAsManager`/`loginAsSuperAdmin` shortcut), for both roles this portal serves, plus the invalid-credentials, unsupported-role, and session-expiry-redirect cases (issue #28). |
@@ -160,7 +173,7 @@ real result (including "email already taken" / an expired token).
 
 ## 8. Change protocol
 
-See [`_MODULE_TEMPLATE.md`](../guides/_MODULE_TEMPLATE.md). Any change to `request()`'s
+See [`MODULE_TEMPLATE.md`](../processes/templates/MODULE_TEMPLATE.md). Any change to `request()`'s
 error/retry behavior needs a test proving the exempt-paths list and the single-flight refresh
 still hold — a regression here breaks every page in the app, not just one.
 ## Router type (data router, since 2026-09-22)
@@ -180,7 +193,7 @@ router" and the `ErrorBoundary` replaced the whole shell.
 
 Two consequences to keep in mind:
 
-- **Do not swap this back to `BrowserRouter`.** It breaks `/manager/enrollment-form`.
+- **Do not swap this back to `BrowserRouter`.** It breaks the super-admin `/enrollment-form` page.
   `e2e/enrollment-form-guard.spec.ts` is the regression guard; the Vitest spec for that
   page mocks `useBlocker` away and cannot catch it.
 - Because the routes are descendant routes rather than route objects, the data-router

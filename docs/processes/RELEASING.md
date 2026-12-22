@@ -30,18 +30,18 @@ npm run build
 ```
 - [ ] All four green.
 - [ ] [`CHANGES.md`](../CHANGES.md) has entries since the last release.
-- [ ] Every touched module's [`modules/*.md`](../modules/) doc + [`TESTING_GUIDE.md`](../TESTING_GUIDE.md) updated.
+- [ ] Every touched module's [`modules/*.md`](../modules/) doc + [`TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md) updated.
 - [ ] **Role scoping re-checked** for any page you touched — a manager must not be able to see
       another manager's resources. Confirm the backend enforces it; don't rely on the UI.
 - [ ] Any backend contract change is reflected in the matching
-      [`backend/docs/modules/*.md`](../../../backend/docs/modules/).
+      [`backend/docs/modules/*.md`](https://github.com/Shazaanashraff/TrackMe-backend/tree/main/docs/modules).
 - [ ] Env/config (API base URL, map keys) correct for the target environment.
 
 ## Deploy
 
 > **To be documented.** Record here: the Vercel project, how a build gets there, and how to roll
 > back. Build-time environment variables: `VITE_API_URL`, `VITE_GOOGLE_MAPS_KEY` (see
-> [`../../README.md`](../../README.md)); Vite bakes them into the bundle, so set them in the host's
+> [`SETUP.md`](SETUP.md)); Vite bakes them into the bundle, so set them in the host's
 > Production environment and redeploy after a change. Also set a real version in `package.json` (currently `0.0.0`) so releases are
 > identifiable.
 

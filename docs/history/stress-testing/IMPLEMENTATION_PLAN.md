@@ -1,5 +1,7 @@
 # Web-Admin Stress Testing Implementation Plan
 
+> **Historical:** a stress-testing plan that was never carried out (no load scripts exist). Kept for the record; it may not match the code.
+
 ## 1. Executive Summary
 This plan describes how to execute stress testing for web-admin-consumed endpoints with controlled, repeatable, and safe load profiles.
 

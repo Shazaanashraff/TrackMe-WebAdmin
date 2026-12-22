@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        See `docs/guides/WORKING_AN_ISSUE.md` for how this gets picked up and merged —
+        See `docs/processes/WORKING_AN_ISSUE.md` for how this gets picked up and merged —
         applies the same whether it's a scheduled agent or a manual session.
   - type: textarea
     id: summary
@@ -30,7 +30,7 @@ body:
     attributes:
       label: Owning module
       description: Which docs/modules/<NAME>.md does this belong to? (see CLAUDE.md "Where to look")
-      placeholder: e.g. docs/modules/PRIVATE_ROUTES.md
+      placeholder: e.g. docs/modules/BUSES.md
     validations:
       required: false
   - type: textarea
@@ -39,7 +39,7 @@ body:
       label: Regression tests required
       description: >
         Exact commands that must be green before this can merge. This is a floor, not a ceiling —
-        the assignee adds more if the change needs it (see docs/guides/ADDING_A_TEST.md).
+        the assignee adds more if the change needs it (see docs/testing/ADDING_A_TEST.md).
       value: |
         - [ ] `npm test`
         - [ ] `npm run lint`

@@ -15,7 +15,7 @@ import { fetchCatalog, runTest, resetSandbox } from '@/lib/devkit';
 // Developer Mode: sandbox toggle + auto-generated test catalog + local test runner.
 // Dev-only by construction — this page and its nav entry are gated behind
 // import.meta.env.DEV at the call site (App.jsx / AppShell.jsx), so none of it ships in
-// a production build. See DEVELOPER_MODE_PLAN.md and docs/modules/DEVELOPER_MODE.md.
+// a production build. See docs/modules/DEVELOPER_MODE.md.
 
 function useHealth(mode) {
   const [health, setHealth] = useState(null);

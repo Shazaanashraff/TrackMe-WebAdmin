@@ -34,10 +34,10 @@
 /* ─── Semantic tokens (light) ───────────────────────────────────────────────
    Single source of truth for the redesign. Components consume these through
    Tailwind utilities (bg-surface, text-foreground, border-border…) mapped in
-   tailwind.config.cjs — never raw hex in a component. See docs/redesign/01. */
+   tailwind.config.cjs — never raw hex in a component. See docs/design/DESIGN_LANGUAGE.md. */
 :root {
   /* ATLAS — light. --background is a TINTED canvas the shell cards float on;
-     never flatten it to --surface. See docs/redesign/01-DESIGN-LANGUAGE.md. */
+     never flatten it to --surface. See docs/design/DESIGN_LANGUAGE.md. */
   --background: #e8edf1;
   --surface: #ffffff;
   --surface-muted: #f6f8fa;

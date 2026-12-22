@@ -1,5 +1,7 @@
 # 03 — Page Specs (all 12 pages)
 
+> **Historical:** part of the finished July 2026 "Atlas" redesign. Kept for the record; it may not match the code. The live design docs are in [`docs/design/`](../../design/README.md).
+
 Every page follows the same skeleton:
 
 ```

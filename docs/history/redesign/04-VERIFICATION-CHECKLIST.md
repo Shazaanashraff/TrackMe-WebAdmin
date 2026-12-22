@@ -1,5 +1,7 @@
 # 04 — Verification & Anti-Hallucination Checklist
 
+> **Historical:** part of the finished July 2026 "Atlas" redesign. Kept for the record; it may not match the code. The live design docs are in [`docs/design/`](../../design/README.md).
+
 Run this at CP 6.3 (and per page at each page CP). Purpose: prove the redesign didn't drop,
 invent, or break behavior. Every unchecked box blocks completion. Findings go to PROGRESS.md.
 

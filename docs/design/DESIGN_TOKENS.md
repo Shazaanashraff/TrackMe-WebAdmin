@@ -4,7 +4,7 @@ The portal has two token sets while it finishes moving from MUI to Radix + Tailw
 
 - **Tailwind / "Atlas" tokens (where new UI goes):** CSS variables in `src/index.css` (`:root` for
   light, `.dark` for dark), mapped to Tailwind names in `tailwind.config.cjs`. The design language
-  is in [`redesign/01-DESIGN-LANGUAGE.md`](redesign/01-DESIGN-LANGUAGE.md); the live catalogue is
+  is in [`DESIGN_LANGUAGE.md`](DESIGN_LANGUAGE.md); the live catalogue is
   the dev-only `/styleguide` page (`src/pages/StyleGuidePage.jsx`).
 - **MUI theme (this page):** `src/theme.js`'s `buildTheme(mode)`, applied by `ColorModeProvider`
   (`src/theme/ColorMode.jsx`, mounted in `src/main.jsx`) with `<ThemeProvider>` + `<CssBaseline />`.

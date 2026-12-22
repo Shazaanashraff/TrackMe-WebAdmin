@@ -1,5 +1,7 @@
 # 02 — Component Inventory
 
+> **Historical:** part of the finished July 2026 "Atlas" redesign. Kept for the record; it may not match the code. The live design docs are in [`docs/design/`](../../design/README.md).
+
 Three tiers, mirroring Shabeer: **`components/ui/`** (vendored shadcn primitives — never
 hand-edited beyond theming), **`components/shared/`** (cross-page kit — where the real design
 system lives), **`layout/`** (shell). Pages compose these; a page file should contain almost

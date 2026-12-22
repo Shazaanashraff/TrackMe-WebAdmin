@@ -7,6 +7,9 @@ disabled for them.
 
 **Status:** `SHIPPED`
 
+**Role:** manager only (the manager `<Routes>` tree). The super-admin's form configuration is a
+separate module: [`ENROLLMENT_FORM.md`](ENROLLMENT_FORM.md).
+
 ---
 
 ## 1. Purpose
@@ -16,7 +19,7 @@ driver's key raises a request instead (`status: 'PENDING'`) — this page is whe
 approves or declines it. A pending count badges the "Enrollments" nav link app-wide (`AppShell`), not
 just on this page, so a manager notices without opening it.
 
-Since [multi-rider profiles](../../../backend/docs/modules/PROFILES.md) shipped, a request's
+Since [multi-rider profiles](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/PROFILES.md) shipped, a request's
 passenger can be a **managed profile** (a child, an employee) with no email/phone of its own — see
 §4/§6 for how this page surfaces the owning account instead.
 
@@ -35,7 +38,7 @@ rider leaving. A shuttle service's "View passengers" link (in `VehicleAssignment
 | `src/pages/ManagerRequestsPage.jsx` | The page, tabbed **Pending / Enrolled / Declined**. `DataTable` of the rows for the selected status; Passenger/Account/Organization details/Driver/Driver ID columns, then Requested (Pending) or Enrolled/Declined from `decidedAt` (the rest). The Organization details column renders the backend's labelled `organizationDetails`, falling back to the raw `organizationValues` map. Pending rows offer Approve/Decline, Enrolled rows offer Remove; all three open the same shared `ConfirmDialog`. `passengerLabel()` disambiguates a managed profile in the dialog title. Tab and driver filter both live in the URL (`?status=`, `?driver=`). |
 | `src/hooks/use-enrollment-requests.js` | `useEnrollmentRequests(status, driverId, shuttleId)`, `useEnrollmentRequestCount()` (nav badge, disabled for super-admins), `useApproveEnrollmentRequest`/`useRejectEnrollmentRequest`/`useRemoveEnrollment` — a decision invalidates the list, the count and the shuttle list (`qk.shuttles.list()`, whose rider counts it changes) together, and a removal also invalidates `qk.drivers`. An unfiltered `PENDING` load also writes its length straight into the count cache, and the count query itself polls every `ENROLLMENT_COUNT_POLL_MS` (30s) and refetches on window focus, so the nav badge stays live without a reload. |
 | `src/api.js` | `getEnrollmentRequests(status, driverId, shuttleId)`, `getEnrollmentRequestCount`, `approveEnrollmentRequest`, `rejectEnrollmentRequest`, `removeEnrollment` — all through the one `adminApi` HTTP layer. |
-| `src/lib/queryKeys.js` | `qk.enrollmentRequests.{list(status, driverId), count(), all()}` — keyed by driver too, so one driver's roster and the full list cache separately. |
+| `src/lib/queryKeys.js` | `qk.enrollmentRequests.{list(status, driverId, shuttleId), count(), all()}` — keyed by driver and service too, so one roster and the full list cache separately. |
 | `src/layout/AppShell.jsx` | Reads `useEnrollmentRequestCount()` to badge the "Enrollments" nav link on every manager screen. The badge still counts PENDING only. |
 
 ## 3. Data flow
@@ -59,9 +62,11 @@ Verified against the backend 2026-08-12.
 | REST | `GET /api/manager/enrollment-requests/count` | `getEnrollmentRequestCount` | `{data: {count}}` — pending count for the nav badge, disabled (`enabled: false`) for super-admins to avoid a guaranteed 403. |
 | REST | `POST /api/manager/enrollment-requests/:id/approve` | `approveEnrollmentRequest` | Enrols the passenger with the driver; moves the request out of the pending list. |
 | REST | `POST /api/manager/enrollment-requests/:id/reject` | `rejectEnrollmentRequest` | Leaves the passenger unenrolled; they may redeem the key again later. |
+| REST | `DELETE /api/manager/enrollment-requests/:id` | `removeEnrollment` | Takes an enrolled (`ACTIVE`) rider back off their driver. A still-pending request is declined instead; the server answers 409 otherwise. |
+| REST | `GET /api/manager/enrollment-requests?status=ACTIVE\|REJECTED&driverId=&shuttleId=` | `getEnrollmentRequests` | The same endpoint returns the Enrolled and Declined tabs, optionally narrowed to one driver or one shuttle service (404 for a driver the caller does not own). |
 
-> Backend contract: [`backend/docs/modules/ADMIN.md`](../../../backend/docs/modules/ADMIN.md) §managerEnrollmentsController,
-> and [`backend/docs/modules/PROFILES.md`](../../../backend/docs/modules/PROFILES.md) §6 for the
+> Backend contract: [`backend/docs/modules/ADMIN.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/ADMIN.md) §managerEnrollmentsController,
+> and [`backend/docs/modules/PROFILES.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/PROFILES.md) §6 for the
 > `passenger.account` shape on a managed profile.
 
 ## 5. Not visible in the frontend
@@ -121,8 +126,8 @@ Verified against the backend 2026-08-12.
 | Unit | `src/layout/__tests__/AppShell.test.jsx` | nav badge reads the pending count |
 | E2E | `e2e/enrollment-tabs.spec.ts` | the tab row has no overflow at 1280px, 375px and 240px (where it wraps), and every tab stays visible and selectable |
 
-See [`../guides/ADDING_A_TEST.md`](../guides/ADDING_A_TEST.md) and the traceability row in
-[`../TESTING_GUIDE.md`](../TESTING_GUIDE.md).
+See [`ADDING_A_TEST.md`](../testing/ADDING_A_TEST.md) and the traceability row in
+[`TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md).
 
 ## 7a. Offline behaviour (Offline & Caching Audit §7)
 
@@ -144,7 +149,7 @@ Any change to this module must:
 2. Implement **page → hook → `api.js`** (never call `fetch`/`axios` directly).
 3. Add/adjust tests for every changed behaviour.
 4. Re-run green (`npm test`; `npm run lint`).
-5. Update **this doc** + the [`TESTING_GUIDE.md`](../TESTING_GUIDE.md) row, and append a
+5. Update **this doc** + the [`TESTING_GUIDE.md`](../testing/TESTING_GUIDE.md) row, and append a
    [`CHANGES.md`](../CHANGES.md) entry before pushing. A passenger-shape change here is also a
    backend contract change — update `backend/docs/modules/ADMIN.md`/`PROFILES.md` in the same PR.
 
@@ -195,7 +200,8 @@ still renders.
 ## Form configuration is super-admin only (2026-09-23)
 
 The manager's `/manager/enrollment-form` route was removed. Which organization-specific
-fields a rider is asked is now configured only at `/enrollment-form` (super-admin).
+fields a rider is asked is now configured only at `/enrollment-form` (super-admin), documented in
+[`ENROLLMENT_FORM.md`](ENROLLMENT_FORM.md).
 
 `req.user.organization` is written **only** by a super-admin
 (`superAdminController.js:118/152/342`). A manager adding a driver with "Create new" sets

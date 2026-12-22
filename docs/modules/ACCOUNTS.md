@@ -61,9 +61,9 @@ attaches the bearer token and handles 401 refresh/redirect. Query keys come from
 | REST | `GET /api/manager/drivers/:id/password` | Returns the driver's password in the clear — **audit-logged on every call server-side** (`DRIVER_PASSWORD_VIEWED`); never prefetch or call outside a direct manager request. |
 | REST | `PUT /api/manager/drivers/:id/password` | Manager resets a driver's password (`{ password }`). |
 
-Backend side: [`ADMIN.md`](../../../backend/docs/modules/ADMIN.md) (manager CRUD, audit log),
-[`DRIVER.md`](../../../backend/docs/modules/DRIVER.md) (driver accounts), four-collection identity
-model in [`AUTH.md`](../../../backend/docs/modules/AUTH.md).
+Backend side: [`ADMIN.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/ADMIN.md) (manager CRUD, audit log),
+[`DRIVER.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/DRIVER.md) (driver accounts), four-collection identity
+model in [`AUTH.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/AUTH.md).
 
 ## 5. Not visible in the frontend
 
@@ -119,7 +119,7 @@ model in [`AUTH.md`](../../../backend/docs/modules/AUTH.md).
 
 ## 8. Change protocol
 
-See [`_MODULE_TEMPLATE.md`](../guides/_MODULE_TEMPLATE.md). A role-scoping change needs a test
+See [`MODULE_TEMPLATE.md`](../processes/templates/MODULE_TEMPLATE.md). A role-scoping change needs a test
 proving the other role still cannot reach it.
 
 

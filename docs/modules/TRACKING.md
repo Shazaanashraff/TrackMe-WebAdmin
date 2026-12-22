@@ -25,8 +25,12 @@ as a resilience fallback. The selected vehicle additionally receives low-latency
 | File | Responsibility |
 |---|---|
 | `src/pages/ManagerTrackingPage.jsx` | Atlas map page, fleet selector/list, markers, telemetry, and loading/empty/error/offline states. |
-| `src/hooks/use-tracking.js` | Fleet query, socket lifecycle, current-position merge, stale-state classification. |
-| `src/pages/ManagerAccountsPage.jsx` | The drivers directory's Location column: the same live/stale/offline state per driver, and the link into this page. |
+| `src/hooks/use-tracking.js` | `useManagerFleetLive` (fleet query), `useManagerFleetTracking` (socket lifecycle + current-position merge), `trackingState` / `STALE_AFTER_MS` (stale-state classification). |
+| `src/components/tracking/LeafletFleetMap.jsx` | The OpenStreetMap (Leaflet) fallback map when the Google key is missing or refused: same van icons, selection and framing. |
+| `src/lib/vehicle-icon.js` | The top-down van SVG, turned to its heading and outlined in the live/stale/offline colour. |
+| `src/lib/marker-glide.js` | Eased glide of a kept marker from its old to its new position (instant with reduced motion or for long jumps). |
+| `src/lib/map-tokens.js` | Map colours shared with the route previews. |
+| `src/pages/ManagerDashboardPage.jsx` | The "On a journey" list: reads the same fleet query and links here with `?vehicle=`. |
 | `src/lib/tracking-socket.js` | The Socket.IO adapter and vehicle-scoped event names. |
 | `src/api.js` | `adminApi.getManagerFleetLive()`. |
 | `src/lib/queryKeys.js` | `qk.vehicles.managerLive()`. |
@@ -74,7 +78,7 @@ JavaScript API. A production build without it, or a key Google refuses (`gm_auth
 (`src/lib/googleMaps.js`).
 
 The full event and authorization contract is in
-[`TrackMe-backend/docs/modules/REALTIME.md`](../../../TrackMe-backend/docs/modules/REALTIME.md).
+[`TrackMe-backend/docs/modules/REALTIME.md`](https://github.com/Shazaanashraff/TrackMe-backend/blob/main/docs/modules/REALTIME.md).
 
 ## 5. States and behavior
 
@@ -111,17 +115,14 @@ Polling and socket updates re-render the mounted map without adding loads.
 ## 5a. Entry points
 
 The page opens on the first vehicle with a position, unless `?vehicle=<vehicleId>` names one — which
-is how the drivers directory hands over. A deep-linked vehicle survives the first render, where the
+is how the manager dashboard's "On a journey" list hands over. A deep-linked vehicle survives the first render, where the
 fleet snapshot has not arrived yet, and the URL is then kept in step (`replace`) with whatever
 vehicle is actually being followed.
 
-The drivers directory (`/manager/accounts`) carries a **Location** column driven by
-`useManagerFleetLive()` — the same fleet query and the same `trackingState()` classification, with
-no socket: one badge per row does not need lower-latency updates, and a socket per row would exceed
-the backend's subscription limits. Live and stale rows link here by `vehicleId`; offline rows and
-drivers with no vehicle say so and link nowhere, because there is no position to open. That column
-is about the journey, and is deliberately separate from the neighbouring **Status** column, which
-is about the account.
+The drivers directory (`/manager/accounts`) no longer has a Location column: live location left
+the Drivers page on 2026-12-20, when vehicles and drivers were grouped into shuttle services (see
+[`ACCOUNTS.md`](ACCOUNTS.md)). The manager dashboard's "On a journey" list reads the same
+`useManagerFleetLive()` query, with no socket, and links each running vehicle here.
 
 ## 6. Security and scoping
 
@@ -171,7 +172,8 @@ is about the account.
 | Unit | `src/hooks/__tests__/use-tracking.test.jsx` | REST/socket freshness merge, live/stale/offline classification, and that one vehicle’s socket record is never merged into another’s row. |
 | Unit | `src/lib/__tests__/googleMaps.test.js` | key and alias resolution; one production-only warning when the key is missing. |
 | RTL | `src/pages/__tests__/ManagerTrackingPage.test.jsx` | Google map/markers, missing-key guidance, telemetry, selection, first-fix state, socket fallback, loading/error/empty states, the `?vehicle=` deep link, and that no map is mounted unless a vehicle is live or stale. |
-| RTL | `src/pages/__tests__/ManagerAccountsPage.test.jsx` | the drivers directory Location column: live, stale, offline, missing from the snapshot, no vehicle, and the link it builds. |
+| Unit | `src/lib/__tests__/marker-glide.test.js`, `src/lib/__tests__/vehicle-icon.test.js` | the marker glide (easing, reduced motion, long jumps) and the van icon. |
+| RTL | `src/pages/__tests__/ManagerDashboardPage.test.jsx` | the "On a journey" list links to `/manager/tracking?vehicle=<id>`. |
 | RTL | `src/__tests__/App.test.jsx`, `src/layout/__tests__/AppShell.test.jsx` | manager route and navigation entry. |
 
 ## 9. Change protocol

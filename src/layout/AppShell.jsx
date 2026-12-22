@@ -183,7 +183,7 @@ export function AppShell({
     <TooltipProvider>
       {/* Canvas padding shrinks on a phone but never reaches 0: the tinted
           canvas staying visible on all four sides is what keeps the two shell
-          cards reading as inset floating cards (docs/redesign/01-DESIGN-LANGUAGE.md). */}
+          cards reading as inset floating cards (docs/design/DESIGN_LANGUAGE.md). */}
       <div className="flex h-screen overflow-hidden bg-background p-2 sm:p-[14px] gap-2 sm:gap-3">
 
         {/* Desktop sidebar card */}
