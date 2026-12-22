@@ -122,6 +122,9 @@ function FleetMarkers({ plotted, selectedVehicleId, onSelect }) {
 }
 
 function formatSpeed(speed) {
+  // A missing speed is "Not reported", never 0 km/h: Number(null) is 0, which
+  // used to show a moving van as stopped.
+  if (speed === null || speed === undefined || speed === '') return 'Not reported';
   const metersPerSecond = Number(speed);
   if (!Number.isFinite(metersPerSecond)) return 'Not reported';
   return `${Math.round(metersPerSecond * 3.6)} km/h`;
