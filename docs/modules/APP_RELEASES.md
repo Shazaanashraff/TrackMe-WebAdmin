@@ -29,8 +29,8 @@ release, then its URL is registered here.
 | File | Responsibility |
 |---|---|
 | `src/pages/releases/AppReleasesPage.jsx` | The `/releases` page: app/platform pickers, the create-release form, and the release-history table with per-row Retract/Reactivate. |
-| `src/hooks/use-app-releases.js` | `useAppReleases`, `useAppReleaseHistory(app)`, `useCreateAppRelease`, `useUpdateAppReleaseStatus` — TanStack Query hooks, mirrors `use-managers.js`'s pattern. |
-| `src/api.js` | `getAppReleases`, `getAppReleaseHistory`, `createAppRelease`, `updateAppReleaseStatus` — the authenticated admin surface. |
+| `src/hooks/use-app-releases.js` | `useAppReleaseHistory(app)`, `useCreateAppRelease`, `useUpdateAppReleaseStatus` — TanStack Query hooks, mirrors `use-managers.js`'s pattern. |
+| `src/api.js` | `getAppReleaseHistory`, `createAppRelease`, `updateAppReleaseStatus` — the authenticated admin surface. |
 | `src/lib/queryKeys.js` | `qk.appReleases.{all,list,history}`. |
 | `src/pages/landing/useAppDownloadLinks.js` | The **public** landing page's own fetch against `GET /api/app-releases/latest`, deliberately bypassing `api.js` (see §4). |
 | `src/pages/landing/JoinSection.jsx` | Consumes `useAppDownloadLinks()` for the rider store buttons and the driver panel's direct-download line. |
@@ -54,7 +54,7 @@ using) both refresh.
 
 | Kind | Name | Shape / notes |
 |---|---|---|
-| REST | `GET /api/app-releases` (public) | `{ releases: [...] }` — latest active release per (app, platform) pair. |
+| REST | `GET /api/app-releases` (public) | `{ releases: [...] }` — latest active release per (app, platform) pair. Backend only: this portal does not call it (the Releases page reads `/history` per app). |
 | REST | `GET /api/app-releases/latest?app=driver\|rider&platform=android\|ios` (public) | `{ release: {...} \| null }`. Called directly via `fetch` from `useAppDownloadLinks.js`, **not** through `adminApi`/`request()` — this call is made from the signed-out landing page and the endpoint itself needs no auth, so routing it through the authenticated admin surface would misattribute it as an admin action. |
 | REST | `GET /api/app-releases/history?app=driver\|rider` (super-admin auth) | `{ releases: [...] }`, newest first. |
 | REST | `POST /api/app-releases` (super-admin auth) | body `{ app, platform, version, versionCode, downloadUrl, releaseNotes, mandatory, fileSizeBytes }` → 201. |

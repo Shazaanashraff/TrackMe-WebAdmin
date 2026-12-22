@@ -58,10 +58,8 @@ data-model quirks. Delete the section only if there is genuinely nothing.>
 
 | Layer | File | What it locks |
 |---|---|---|
-| Unit | `src/**/__tests__/…` | <…> |
-| Integration | `src/__integration__/…` | <…> |
-| E2E | `e2e/…` | <Maestro flow> |
-| Sandbox | `src/features/sandbox/test-cases.ts` | <in-app case id, if any> |
+| Unit / RTL (Vitest) | `src/**/__tests__/…` | <…> |
+| E2E (Playwright) | `e2e/….spec.ts` | <journey> |
 
 See [`ADDING_A_TEST.md`](ADDING_A_TEST.md) for how to add one, and the
 [`TESTING_GUIDE.md`](../TESTING_GUIDE.md) traceability row that must exist.
@@ -70,8 +68,8 @@ See [`ADDING_A_TEST.md`](ADDING_A_TEST.md) for how to add one, and the
 
 Any change to this module must:
 1. Run this module's tests green as a baseline.
-2. Implement **screen → hook → api → client** (never add a second axios instance).
+2. Implement **page → hook → `src/api.js`** (never call `fetch` from a page or hook).
 3. Add/adjust tests for every changed behaviour (a change with no test is not done).
-4. Re-run green (`lint`, `typecheck`, `test`; affected Maestro flow or `--dry-run`).
+4. Re-run green (`npm run lint`, `npm test`, and the affected Playwright spec).
 5. Update **this doc** + the [`TESTING_GUIDE.md`](../TESTING_GUIDE.md) row, and append a
    [`CHANGES.md`](../CHANGES.md) entry before pushing.

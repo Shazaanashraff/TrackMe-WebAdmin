@@ -9,11 +9,12 @@ Use this file as a pointer so QA can find the canonical backend integration plan
 
 The web admin app should validate the following backend-owned flows from the browser UI and API contract point of view:
 - Routes: list, read, create, update, toggle active, delete
-- Super admin: dashboard, operations, bus requests, audit logs
-- Managers: create, list, detail, update, status toggle, reset password, assign buses
-- Buses: admin bus update, maintenance toggle, delete
-- Manager views: dashboard, vehicles, vehicle detail, account request, delete request, current
-  fleet location + selected-vehicle socket stream
+- Super admin: dashboard, operations, vehicle requests, audit logs, app releases
+- Managers: create, list, update, status toggle, delete, reset password
+- Vehicles (super-admin): update a vehicle, including its organization
+- Manager views: dashboard, vehicles, vehicle create/delete requests, drivers, shuttle services
+  (assignment, enrollment key), enrollment requests, custom routes, notifications, current fleet
+  location + selected-vehicle socket stream
 
 ## How To Test CRUD
 
@@ -29,9 +30,9 @@ For each flow, the test must verify:
 ## Edge-Case Checklist
 
 - Routes: duplicate route name, empty stops list, invalid status toggle, delete with dependent data.
-- Managers: duplicate email, invalid role assignment, reset password on inactive manager, assign buses with invalid ids.
-- Buses: delete active bus with dependent bookings, invalid maintenance payload, stale update.
-- Bus requests: invalid review payload, duplicate decision, unauthorized audit access.
+- Managers: duplicate email, invalid role assignment, reset password on inactive manager.
+- Vehicles: duplicate plate, delete request already pending, stale update.
+- Vehicle requests: invalid review payload, duplicate decision, unauthorized audit access.
 - Live location: empty fleet, live-before-first-fix, stale/offline state, forbidden cross-manager
   subscription, reconnect and REST polling fallback.
 

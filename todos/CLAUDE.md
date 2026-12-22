@@ -43,4 +43,4 @@ Read with `ROUTINE.md`. Non-negotiable guardrails for any UI-overhaul todo run.
 
 ## File map
 - `ROUTINE.md` · `CLAUDE.md` · `todo-list.md` · `active/NNN-slug.md` · `complete/NNN-slug.md` ·
-  `completion-tests/todo-NNN.sh`. Audit source: `../docs/ui-audit/WEB_ADMIN_UI_AUDIT.md`.
+  `completion-tests/todo-NNN.sh`. (The original audit report, `docs/ui-audit/WEB_ADMIN_UI_AUDIT.md`, is no longer in this repo.)

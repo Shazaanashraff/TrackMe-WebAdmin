@@ -1,13 +1,20 @@
 # Design Tokens
 
-Single source of truth: `src/theme.js`, exported as `darkTheme` and wired into the app via
-`<ThemeProvider theme={darkTheme}>` + `<CssBaseline />` in `src/main.jsx`.
+The portal has two token sets while it finishes moving from MUI to Radix + Tailwind:
 
-Consume tokens through `theme.palette.*` / `theme.custom.*` (e.g. `const theme = useTheme()` or an
-`sx={(theme) => ({...})}` callback). Do not hardcode hex literals in pages/components — that's the
-thing this token pass exists to remove.
+- **Tailwind / "Atlas" tokens (where new UI goes):** CSS variables in `src/index.css` (`:root` for
+  light, `.dark` for dark), mapped to Tailwind names in `tailwind.config.cjs`. The design language
+  is in [`redesign/01-DESIGN-LANGUAGE.md`](redesign/01-DESIGN-LANGUAGE.md); the live catalogue is
+  the dev-only `/styleguide` page (`src/pages/StyleGuidePage.jsx`).
+- **MUI theme (this page):** `src/theme.js`'s `buildTheme(mode)`, applied by `ColorModeProvider`
+  (`src/theme/ColorMode.jsx`, mounted in `src/main.jsx`) with `<ThemeProvider>` + `<CssBaseline />`.
+  The same provider toggles the `.dark` class on `<html>`, so one switch drives both sets. MUI is
+  now used mainly by the auth pages (`components/auth/`, Login, ForgotPassword*, ActivateAccount).
 
-## Palette
+Consume MUI tokens through `theme.palette.*` / `theme.custom.*` (e.g. `const theme = useTheme()` or
+an `sx={(theme) => ({...})}` callback). Do not hardcode hex literals in pages/components.
+
+## Palette (MUI, light mode; dark values are in `theme.js`)
 
 | Token | Value | Intent |
 |---|---|---|
@@ -29,7 +36,7 @@ thing this token pass exists to remove.
 
 | Token | Value | Intent |
 |---|---|---|
-| `custom.gradients.primary` | `linear-gradient(310deg, #161616 0%, #4a4a4a 100%)` | Sidebar logos, active nav items, primary CTA buttons |
+| `custom.gradients.primary` | `linear-gradient(310deg, #161616 0%, #4a4a4a 100%)` (dark: `#3F6FF3` → `#6f8ffb`) | Sidebar logos, active nav items, primary CTA buttons |
 | `custom.border` | `#d2d6da` | Input/field borders outside MUI's default outlined-input styling |
 
 ## Spacing / shape / shadows
@@ -49,8 +56,7 @@ weights and sizes are declared explicitly in `theme.js` — see that file for th
 `theme.components` sets defaults for `MuiCard`, `MuiButton`, `MuiDivider`, `MuiTableCell` and
 `MuiTextField` so pages stop repeating `sx={{ borderRadius, boxShadow, border }}` on every Card.
 
-## Migrated surfaces (proof of concept)
+## Where the MUI tokens are used
 
-`ManagerLayout`, `SuperAdminLayout` and `ManagersPage` consume these tokens instead of inline hex.
-Full page-by-page migration happens in later `todos/active/NNN-*.md` items — this pass only proves
-the tokens work end to end.
+The pages that still render MUI components (the auth pages listed above) read these tokens. Every
+other page has moved to the Tailwind/Atlas tokens.

@@ -1,13 +1,13 @@
 # Releasing — web-admin
 
-A static Vite build. **The deploy target is not recorded in this repo** — there is no
-`vercel.json`, `netlify.toml`, `Dockerfile`, or CI deploy workflow here, and `package.json` is
-still at version `0.0.0`.
+A static Vite build. The repo has a `vercel.json` (a single SPA rewrite, so every path serves
+`index.html`), which points to **Vercel** as the host, but how the Vercel project is connected
+(Git integration, which branch deploys, who owns it) is **not recorded here**. CI
+(`.github/workflows/ci.yml`) runs lint and build on every push; it does not deploy.
+`package.json` is still at version `0.0.0`.
 
-> **Fill this in.** Whoever knows where this portal is actually hosted should replace the
-> "Deploy" section below with the real steps. Until then, treat the build + gates as the
-> reliable part and the deploy as tribal knowledge — which is exactly the gap this doc exists
-> to close.
+> **Fill this in.** Whoever owns the Vercel project should replace the "Deploy" section below
+> with the real steps.
 
 ---
 
@@ -18,8 +18,7 @@ npm run build      # vite build → dist/
 npm run preview    # serve dist/ locally to sanity-check the production bundle
 ```
 
-`dist/` is committed in this repo, so a stale `dist/` can ship old code — rebuild before
-releasing and check the diff is what you expect.
+`dist/` is git-ignored; the host builds from source.
 
 ## Release gates
 
@@ -40,9 +39,10 @@ npm run build
 
 ## Deploy
 
-> **Unknown — to be documented.** Record here: the host, how a build gets there (CI? manual
-> upload? `dist/` served from somewhere?), the environment variables it needs, and how to roll
-> back. Also set a real version in `package.json` (currently `0.0.0`) so releases are
+> **To be documented.** Record here: the Vercel project, how a build gets there, and how to roll
+> back. Build-time environment variables: `VITE_API_URL`, `VITE_GOOGLE_MAPS_KEY` (see
+> [`../../README.md`](../../README.md)); Vite bakes them into the bundle, so set them in the host's
+> Production environment and redeploy after a change. Also set a real version in `package.json` (currently `0.0.0`) so releases are
 > identifiable.
 
 ## Version + record

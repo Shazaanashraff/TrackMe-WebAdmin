@@ -38,17 +38,20 @@ git config core.hooksPath .githooks
 |---|---|
 | Login / forgot-password / session + role gate | [`docs/modules/AUTH.md`](docs/modules/AUTH.md) |
 | Dashboards (super-admin + manager) | [`docs/modules/DASHBOARD.md`](docs/modules/DASHBOARD.md) |
-| Manage manager accounts / super-admin ops | [`docs/modules/ACCOUNTS.md`](docs/modules/ACCOUNTS.md) |
-| Passenger enrollment approval queue (private drivers) | [`docs/modules/ENROLLMENT_REQUESTS.md`](docs/modules/ENROLLMENT_REQUESTS.md) |
-| Buses & drivers | [`docs/modules/BUSES.md`](docs/modules/BUSES.md) |
+| Manager accounts (super-admin) / the Drivers directory (manager) | [`docs/modules/ACCOUNTS.md`](docs/modules/ACCOUNTS.md) |
+| Passenger enrollment approval queue | [`docs/modules/ENROLLMENT_REQUESTS.md`](docs/modules/ENROLLMENT_REQUESTS.md) |
+| Vehicles, shuttle services (assignment, enrollment key) | [`docs/modules/BUSES.md`](docs/modules/BUSES.md) |
 | Custom routes (driver-recorded: review + confirm) | [`docs/modules/CUSTOM_ROUTES.md`](docs/modules/CUSTOM_ROUTES.md) |
 | Routes catalogue | [`docs/modules/ROUTES.md`](docs/modules/ROUTES.md) |
 | Live tracking map | [`docs/modules/TRACKING.md`](docs/modules/TRACKING.md) |
 | Public landing page (`/`) | [`docs/modules/LANDING.md`](docs/modules/LANDING.md) |
 | Operations page | [`docs/modules/OPERATIONS.md`](docs/modules/OPERATIONS.md) |
 | Settings | [`docs/modules/SETTINGS.md`](docs/modules/SETTINGS.md) |
+| Manager notification bell | [`docs/modules/NOTIFICATIONS.md`](docs/modules/NOTIFICATIONS.md) |
+| App releases (`/releases`) + landing download links | [`docs/modules/APP_RELEASES.md`](docs/modules/APP_RELEASES.md) |
+| Developer Mode (`/developer`, dev build) | [`docs/modules/DEVELOPER_MODE.md`](docs/modules/DEVELOPER_MODE.md) |
 | Design tokens / styleguide / the "Atlas" redesign | [`docs/DESIGN_TOKENS.md`](docs/DESIGN_TOKENS.md) · [`docs/redesign/`](docs/redesign/README.md) |
-| Test strategy | [`docs/testing/README.md`](docs/testing/README.md) · [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md) |
+| Tests: what is covered, how to add one | [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md) · [`docs/guides/ADDING_A_TEST.md`](docs/guides/ADDING_A_TEST.md) |
 
 ---
 
@@ -57,17 +60,29 @@ git config core.hooksPath .githooks
 ```
 src/
   api.js            The single HTTP layer (adminApi). Every request goes through it.
-  pages/            One file per route (plus landing/, the public page at `/`): Dashboard, ManagerDashboard, Managers,
-                    ManagerAccounts, ManagerVehicles, ManagerTracking, ManagerRequests,
-                    ManagerSettings,
-                    Routes, Operations, Settings, StyleGuide, Login, ForgotPassword*
-  hooks/            TanStack Query hooks: use-buses, use-dashboard, use-managers,
-                    use-operations, use-system-routes, use-tracking,
-                    use-online-status, use-refresh
-  components/       ui/ (Radix + Tailwind primitives), auth/, shared/
-  layout/           AppShell + nav
-  lib/              authSession, queryClient, tracking-socket, polyline, map-tokens
-  theme/            design tokens
+  App.jsx           Routes: public pages, then one role-branched <Routes> tree per role.
+  pages/            One file per route, plus landing/ (the public page at `/`) and releases/:
+                    super-admin  Dashboard, Managers, Operations, Routes, releases/AppReleases,
+                                 Settings, EnrollmentForm, Developer (dev build only)
+                    manager      ManagerDashboard, ManagerVehicles, ManagerCustomRoutes,
+                                 ManagerTracking, ManagerAccounts (Drivers), ManagerRequests,
+                                 ManagerSettings; VehicleAssignment is the shuttle-service dialog
+                                 both Vehicles and Drivers open from ?service= / ?vehicle= / ?driver=
+                    public       Login, ForgotPassword{Request,Verify,Reset}, ActivateAccount,
+                                 NotFound, StyleGuide (dev build only)
+  hooks/            TanStack Query hooks: use-dashboard, use-managers, use-operations,
+                    use-system-routes, use-vehicles, use-drivers, use-shuttles,
+                    use-custom-routes, use-enrollment-requests, use-enrollment-schema,
+                    use-tracking, use-manager-notifications, use-app-releases, use-profile,
+                    use-route-qr; plus UI hooks (use-online-status, use-refresh, use-is-mobile, …)
+  components/       ui/ (Radix + Tailwind primitives), shared/ (DataTable, dialogs, states),
+                    auth/ (MUI auth card + map), manager/ (notification bell, payments preview),
+                    CustomRoutePreviewModal
+  layout/           AppShell + nav, Topbar, ErrorBoundary, Offline/Sandbox banners
+  lib/              authSession, queryClient, queryKeys, apiMode, tracking-socket,
+                    notification-socket, polyline, map-tokens, googleMaps, devkit, …
+  theme.js          MUI theme (buildTheme)
+  theme/            ColorMode.jsx: light/dark provider for MUI and the Tailwind `dark` class
 ```
 
 **Stack:** Vite · React 18 · React Router · TanStack Query (+ Table) · **Radix + Tailwind**
