@@ -19,6 +19,10 @@ import {
 
 // Where a custom route is in its life, in the words a manager would use.
 export function routeStateLabel(route) {
+  if (route.status === 'RECORDING' && route.hasLiveLine && route.routeName && route.routeName !== 'Recording…') {
+    // A live route the manager sent back for re-recording stays live for riders.
+    return `Live · re-recording ride ${Math.min(route.acceptedRuns + 1, route.requiredRuns)} of ${route.requiredRuns}`;
+  }
   if (route.status === 'RECORDING') {
     return `Recording · ride ${Math.min(route.acceptedRuns + 1, route.requiredRuns)} of ${route.requiredRuns}`;
   }
@@ -51,7 +55,7 @@ export function ManagerCustomRoutesPage() {
     setReviewError('');
     confirm.mutate(payload, {
       onSuccess: () => {
-        toast(`${payload.routeName} is live`);
+        toast.success(`${payload.routeName} is live`);
         closeReview();
       },
       onError: (err) => setReviewError(errorMessage(err, 'Could not confirm this route')),
@@ -62,7 +66,7 @@ export function ManagerCustomRoutesPage() {
     setReviewError('');
     recordMore.mutate({ routeId, extraRuns }, {
       onSuccess: () => {
-        toast(`Your driver will record ${extraRuns} more ${extraRuns === 1 ? 'ride' : 'rides'}`);
+        toast.success(`Your driver will record ${extraRuns} more ${extraRuns === 1 ? 'ride' : 'rides'}`);
         closeReview();
       },
       onError: (err) => setReviewError(errorMessage(err, 'Could not ask for more rides')),
@@ -73,11 +77,11 @@ export function ManagerCustomRoutesPage() {
     if (!reRecordTarget) return;
     reRecord.mutate(reRecordTarget.routeId, {
       onSuccess: () => {
-        toast('Recording started again. The current route stays live until you confirm the new one.');
+        toast.success('Recording started again. The current route stays live until you confirm the new one.');
         setReRecordTarget(null);
       },
       onError: (err) => {
-        toast(errorMessage(err, 'Could not start re-recording'));
+        toast.error(errorMessage(err, 'Could not start re-recording'));
         setReRecordTarget(null);
       },
     });
@@ -90,7 +94,9 @@ export function ManagerCustomRoutesPage() {
       accessorKey: 'routeName',
       cell: ({ row }) => {
         const route = row.original;
-        const named = route.status === 'ACTIVE' && route.routeName;
+        // A live route being re-recorded keeps its name: riders still use it.
+        const named = route.routeName && route.routeName !== 'Recording…'
+          && (route.status === 'ACTIVE' || route.hasLiveLine);
         return (
           <div>
             <span className="font-medium">{named ? route.routeName : 'Not named yet'}</span>

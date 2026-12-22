@@ -32,7 +32,7 @@ export function AccountSettingsPanel({ user, onUserUpdate }) {
     try {
       const result = await updateProfileM.mutateAsync(trimmedName);
       onUserUpdate?.({ name: result?.data?.name || trimmedName });
-      toast('Profile updated');
+      toast.success('Profile updated');
     } catch (saveError) {
       setError(saveError.message || 'Unable to update profile');
     }

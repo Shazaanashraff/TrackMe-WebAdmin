@@ -192,7 +192,7 @@ export function ManagerAccountsPage() {
             licenseCardNumber: form.licenseCardNumber,
           },
         });
-        toast('Driver updated successfully');
+        toast.success('Driver updated successfully');
         setDialogOpen(false);
       } else {
         const result = await createM.mutateAsync(createPayload(form));
@@ -204,7 +204,7 @@ export function ManagerAccountsPage() {
         });
         setOnboarding(false);
         setForm(EMPTY_FORM);
-        toast(result?.message || 'Driver created');
+        toast.success(result?.message || 'Driver created');
       }
     } catch (err) {
       setServerError(err);
@@ -217,9 +217,9 @@ export function ManagerAccountsPage() {
         driverId: driver._id,
         payload: { isActive: driver.isActive === false },
       });
-      toast(`Driver ${driver.isActive === false ? 'enabled' : 'disabled'}`);
+      toast.success(`Driver ${driver.isActive === false ? 'enabled' : 'disabled'}`);
     } catch (err) {
-      toast(`Failed: ${err?.message || 'Unknown error'}`);
+      toast.error(`Failed: ${err?.message || 'Unknown error'}`);
     }
   };
 
@@ -242,7 +242,7 @@ export function ManagerAccountsPage() {
       } else if (err?.code === 'PASSWORD_NOT_RECOVERABLE') {
         toast('No stored password for this driver — reset it to set a new one');
       } else {
-        toast(err?.message || 'Could not load the password');
+        toast.error(err?.message || 'Could not load the password');
       }
       return null;
     }
@@ -256,9 +256,9 @@ export function ManagerAccountsPage() {
   const copyPassword = async (password) => {
     try {
       await navigator.clipboard.writeText(password);
-      toast('Password copied');
+      toast.success('Password copied');
     } catch {
-      toast('Could not copy to clipboard');
+      toast.error('Could not copy to clipboard');
     }
   };
 
@@ -267,16 +267,16 @@ export function ManagerAccountsPage() {
   const handleConfirmReset = async () => {
     if (!resetTarget) return;
     if (newPassword.length < 8) {
-      toast('Password must be at least 8 characters');
+      toast.error('Password must be at least 8 characters');
       return;
     }
     try {
       await resetPwM.mutateAsync({ driverId: resetTarget._id, password: newPassword });
       setResetTarget(null);
       setNewPassword('');
-      toast('Password updated successfully');
+      toast.success('Password updated successfully');
     } catch (err) {
-      toast(`Failed: ${err?.message || 'Unknown error'}`);
+      toast.error(`Failed: ${err?.message || 'Unknown error'}`);
     }
   };
 
@@ -285,11 +285,11 @@ export function ManagerAccountsPage() {
     try {
       await deleteM.mutateAsync({ driverId: deleteTarget._id });
       setDeleteTarget(null);
-      toast('Driver retired');
+      toast.success('Driver retired');
     } catch (err) {
       // The backend refuses while a vehicle is still assigned; surface that
       // reason rather than a generic failure.
-      toast(err?.message || 'Could not delete driver');
+      toast.error(err?.message || 'Could not delete driver');
       setDeleteTarget(null);
     }
   };
@@ -334,7 +334,7 @@ export function ManagerAccountsPage() {
     return (
       <div className="flex flex-wrap items-center gap-2">
         <span>{driver.vehicle.numberPlate || driver.vehicle.vehicleId}</span>
-        <Badge variant="warning">Migration required</Badge>
+        <Badge variant="warning" title="This driver was paired with a vehicle before shuttle services existed. They need a one-time update on the server before you can change the assignment.">Migration required</Badge>
       </div>
     );
   };

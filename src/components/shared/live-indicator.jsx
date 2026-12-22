@@ -3,7 +3,9 @@ import { cn } from '@/lib/utils';
 const STATE_CONFIG = {
   live: { dot: 'bg-status-settled', label: 'Live', pulse: true },
   stale: { dot: 'bg-status-warning', label: 'Stale', pulse: false },
-  offline: { dot: 'bg-status-danger', label: 'Offline', pulse: false },
+  // Offline only means no journey is running, which is normal, so it is grey
+  // (as on the map), not the red used for problems.
+  offline: { dot: 'bg-muted-foreground/60', label: 'Offline', pulse: false },
 };
 
 export function LiveIndicator({ state = 'offline' }) {
@@ -17,9 +19,9 @@ export function LiveIndicator({ state = 'offline' }) {
             aria-hidden
           />
         )}
-        <span className={cn('relative inline-flex rounded-full h-2 w-2', config.dot)} />
+        <span className={cn('relative inline-flex rounded-full h-2 w-2 transition-colors duration-300 motion-reduce:transition-none', config.dot)} />
       </span>
-      <span className="text-xs text-muted-foreground">{config.label}</span>
+      <span key={state} className="text-xs text-muted-foreground animate-in fade-in-0 duration-300 motion-reduce:animate-none">{config.label}</span>
     </div>
   );
 }

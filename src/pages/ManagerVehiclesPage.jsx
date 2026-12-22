@@ -42,6 +42,9 @@ import {
 import { useOrganizations, useCreateOrganization } from '@/hooks/use-drivers';
 import { useManagerShuttles } from '@/hooks/use-shuttles';
 
+const MIGRATION_HINT = 'This vehicle and its driver were paired before shuttle services existed. '
+  + 'They need a one-time update on the server before you can change the assignment.';
+
 const VEHICLE_TYPES = ['AC', 'NON-AC', 'DELUXE', 'SLEEPER'];
 const MAINTENANCE_STATUSES = ['ACTIVE', 'MAINTENANCE', 'OUT_OF_SERVICE'];
 // No vehicle ID (the backend generates one from the plate) and no service type
@@ -241,12 +244,12 @@ export function ManagerVehiclesPage() {
         ...organizationPayload(createForm),
       });
       if (result?.data?.vehicle) {
-        toast('Vehicle created');
+        toast.success('Vehicle created');
         if (result.data.vehicle._id) setParams({ vehicle: result.data.vehicle._id });
       } else {
         // No vehicle in the response means this fleet already has one, so the
         // request went to a super admin for approval instead of being created.
-        toast('Vehicle creation request submitted for super admin approval');
+        toast.success('Vehicle creation request submitted for super admin approval');
       }
       closeCreate();
     } catch (err) {
@@ -296,7 +299,7 @@ export function ManagerVehiclesPage() {
           ...(organizationId ? { organizationCategory } : {}),
         },
       });
-      toast('Vehicle updated');
+      toast.success('Vehicle updated');
       setEditVehicle(null);
     } catch (err) {
       setEditError(err);
@@ -308,7 +311,7 @@ export function ManagerVehiclesPage() {
     setDeleteError(null);
     try {
       await deleteReqM.mutateAsync({ vehicleId: deleteTarget.vehicleId, payload: { reason: reason || '' } });
-      toast('Delete request submitted');
+      toast.success('Delete request submitted');
       setDeleteTarget(null);
     } catch (err) {
       // Keep the dialog open on failure so the error is visible inline
@@ -319,8 +322,11 @@ export function ManagerVehiclesPage() {
 
   const renderActions = (vehicle) => (
     <div className="flex items-center justify-end gap-0.5 coarse:gap-2">
-      {!shuttlesQ.data ? <span>Checking assignment...</span> : vehicle.driverId && !serviceFor(vehicle)
-        ? <Badge variant="warning">Migration required</Badge>
+      {!shuttlesQ.data ? (shuttlesQ.isError
+        ? <Button size="sm" variant="ghost" onClick={() => shuttlesQ.refetch()}>Couldn&rsquo;t check &middot; Retry</Button>
+        : <span className="text-xs text-muted-foreground">Checking assignment...</span>)
+        : vehicle.driverId && !serviceFor(vehicle)
+        ? <Badge variant="warning" title={MIGRATION_HINT}>Migration required</Badge>
         : <Button size="sm" variant="ghost" asChild>
           <Link to={`/manager/vehicles?vehicle=${encodeURIComponent(vehicle._id)}`}>
             {serviceFor(vehicle) ? 'Manage' : 'Assign driver'}
@@ -394,7 +400,7 @@ export function ManagerVehiclesPage() {
         return (
           <div data-testid="vehicle-journeys">
             <div><span className="text-muted-foreground">Pickup: </span>{pickup}</div>
-            <div><span className="text-muted-foreground">Drop: </span>{dropRouteId}</div>
+            <div><span className="text-muted-foreground">Drop: </span>{i.row.original.dropRouteName ? `${i.row.original.dropRouteName} (${dropRouteId})` : dropRouteId}</div>
           </div>
         );
       },
@@ -409,7 +415,7 @@ export function ManagerVehiclesPage() {
         const vehicle = i.row.original;
         return (
           <div className="flex items-center gap-1.5">
-            <StatusBadge status={i.getValue() !== false ? 'active' : 'inactive'} />
+            <StatusBadge status={i.getValue() !== false ? 'active' : 'deactivated'} />
             {pendingDeleteVehicleIds.has(vehicle.vehicleId) ? (
               <StatusBadge status="pending" label="Deletion pending" />
             ) : null}
@@ -447,7 +453,7 @@ export function ManagerVehiclesPage() {
             <p className="font-mono text-xs tabular-nums text-muted-foreground">{vehicle.numberPlate}</p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-            <StatusBadge status={vehicle.isActive !== false ? 'active' : 'inactive'} />
+            <StatusBadge status={vehicle.isActive !== false ? 'active' : 'deactivated'} />
             {pendingDeleteVehicleIds.has(vehicle.vehicleId) ? (
               <StatusBadge status="pending" label="Deletion pending" />
             ) : null}

@@ -69,9 +69,9 @@ export function EnrollmentFormPage() {
   const submit = () => save.mutate(fields, {
     onSuccess: () => {
       setSavedSnapshot(JSON.stringify(fields));
-      toast('Enrollment form saved');
+      toast.success('Enrollment form saved');
     },
-    onError: (error) => toast(error?.message || 'Could not save enrollment form'),
+    onError: (error) => toast.error(error?.message || 'Could not save enrollment form'),
   });
 
   const config = schemaQ.data?.data;

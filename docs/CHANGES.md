@@ -18,6 +18,21 @@ when source under `src/` changed. One entry per session/PR is enough.
 - **Follow-ups / known issues:** <or "none">
 ```
 
+## 2026-12-22 — Manager walk-through: live map, sign-out, alerts and micro animations
+- **Branch:** claude/project-thread-x2nlcr
+- **Modules touched:** [TRACKING](modules/TRACKING.md), [AUTH](modules/AUTH.md), [CUSTOM_ROUTES](modules/CUSTOM_ROUTES.md), [BUSES](modules/BUSES.md), [DASHBOARD](modules/DASHBOARD.md)
+- **What changed:**
+  - Live tracking: the socket re-reads the newest token on every reconnect (it used to fall back to 30 s polling every 15 minutes); the camera frames a van once instead of re-zooming on every fix; markers are kept and glide between fixes instead of blinking; with no Google key, or a refused one, the map falls back to OpenStreetMap (Leaflet) instead of "Map unavailable"; the panel shows the route's name.
+  - Sign-in: any 401 a refresh can't fix (revoked session, deleted account) now ends the session and clears the cached data; signing in starts from an empty cache, so a new manager never sees the last one's rows.
+  - Custom route review map waits for the route, then fits it once the dialog has opened (it used to open on central Sri Lanka); stop pins are numbered and bundled (no CDN). A live route being re-recorded keeps its name and reads "Live · re-recording".
+  - Error toasts use `toast.error` and successes `toast.success` (green tick); "Checking assignment..." offers Retry when the request failed; deactivated vehicles say "Deactivated" not "inactive"; "Offline" is grey, not red; "Migration required" explains itself; the login eye icon now shows the action; the Drop journey shows its name.
+  - Micro animations: button press scale, table rows easing in, live/offline dot colour fade, nav badge pop, selected-vehicle panel fade, dashboard numbers counting up. All off with reduced motion.
+- **Why:** shazaan asked for a user's-eye review of the manager workflows (map wrong or not working, wrong icons) plus micro animations.
+- **Contract impact:** reads the new `vehicle.routeName` on `GET /api/manager/vehicles/live` and `dropRouteName` on `GET /api/manager/vehicles` (backend change in the same session, documented in backend docs/modules/BUSES.md and REALTIME.md).
+- **Tests:** ManagerTrackingPage, tracking-socket, marker-glide (new), api.auth, CustomRoutePreviewModal, ManagerCustomRoutesPage, use-count-up (new); sonner mocks forward `toast.success`/`toast.error` to the same spy.
+- **Docs updated:** docs/modules/TRACKING.md, TESTING_GUIDE rows.
+- **Follow-ups / known issues:** `google.maps.Marker` is deprecated (move to AdvancedMarker with a map id); the assignment switch is still off on the live server until the shuttle setup script runs and `SHUTTLE_ASSIGNMENTS_ENABLED=true` is set.
+
 ## 2026-12-22 — Remove the dead manager invite page; fix the enrollment-key browser test
 - **Branch:** claude/project-thread-2yu7g9
 - **Modules touched:** [AUTH](modules/AUTH.md), [BUSES](modules/BUSES.md), [ACCOUNTS](modules/ACCOUNTS.md)

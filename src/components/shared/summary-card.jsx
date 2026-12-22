@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
+import { useCountUp } from '@/hooks/use-count-up';
 
 function Figure({ label, value, href }) {
+  const shown = useCountUp(value);
   const body = (
     <>
       <p className="text-xs uppercase tracking-wide font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">{value}</p>
+      <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground" aria-label={String(value)}>{shown}</p>
     </>
   );
   if (!href) return <div>{body}</div>;

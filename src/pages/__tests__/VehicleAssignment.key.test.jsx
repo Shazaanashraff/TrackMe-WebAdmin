@@ -44,7 +44,13 @@ vi.mock('@/hooks/use-drivers', () => ({
 }));
 vi.mock('@/hooks/use-online-status', () => ({ useOnlineStatus: () => true }));
 vi.mock('@/hooks/use-tracking', () => ({ useManagerFleetLive: () => ({ data: { data: [] } }) }));
-vi.mock('sonner', () => ({ toast: vi.fn() }));
+vi.mock('sonner', () => {
+  // toast.success / toast.error land on the same spy, so tests can assert the message.
+  const toast = vi.fn();
+  toast.success = (...args) => toast(...args);
+  toast.error = (...args) => toast(...args);
+  return { toast };
+});
 
 function renderDialog() {
   render(

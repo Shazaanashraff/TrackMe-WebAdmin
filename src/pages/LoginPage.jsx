@@ -152,7 +152,7 @@ export function LoginPage({
                         aria-label={passwordVisible ? 'Hide password' : 'Show password'}
                         sx={{ color: 'rgba(247,245,239,0.6)' }}
                       >
-                        {passwordVisible ? <VisibilityRoundedIcon fontSize="small" /> : <VisibilityOffRoundedIcon fontSize="small" />}
+                        {passwordVisible ? <VisibilityOffRoundedIcon fontSize="small" /> : <VisibilityRoundedIcon fontSize="small" />}
                       </IconButton>
                     </InputAdornment>
                   )

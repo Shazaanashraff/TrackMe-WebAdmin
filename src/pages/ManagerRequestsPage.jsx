@@ -146,11 +146,11 @@ export function ManagerRequestsPage() {
 
     const done = (message) => ({
       onSuccess: () => {
-        toast(message);
+        toast.success(message);
         setPendingDecision(null);
       },
       onError: (err) => {
-        toast(err?.message || 'Could not record that decision');
+        toast.error(err?.message || 'Could not record that decision');
         setPendingDecision(null);
       },
     });

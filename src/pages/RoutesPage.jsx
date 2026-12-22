@@ -291,7 +291,7 @@ export function RoutesPage() {
         stops: filledStops,
         stopsCount: filledStops.length,
       });
-      toast('Route created successfully');
+      toast.success('Route created successfully');
       setForm(EMPTY_FORM);
       setCreateOpen(false);
       setInvalidStopIds([]);
@@ -326,7 +326,7 @@ export function RoutesPage() {
           serviceType: editForm.serviceType,
         },
       });
-      toast('Route updated successfully');
+      toast.success('Route updated successfully');
       setEditTarget(null);
     } catch (err) {
       setEditFormError(err);
@@ -345,7 +345,7 @@ export function RoutesPage() {
     clearToggleError(route.routeId);
     try {
       await toggleM.mutateAsync({ routeId: route.routeId });
-      toast(`Route ${route.isActive === false ? 'activated' : 'deactivated'}`);
+      toast.success(`Route ${route.isActive === false ? 'activated' : 'deactivated'}`);
     } catch (err) {
       setToggleErrors((prev) => ({ ...prev, [route.routeId]: err?.message || 'Unknown error' }));
     }
@@ -356,7 +356,7 @@ export function RoutesPage() {
     setDeleteError(null);
     try {
       await deleteM.mutateAsync({ routeId: deleteTarget.routeId });
-      toast('Route deleted');
+      toast.success('Route deleted');
       setDeleteTarget(null);
     } catch (err) {
       // Keep the dialog open on failure so the error is visible inline, same

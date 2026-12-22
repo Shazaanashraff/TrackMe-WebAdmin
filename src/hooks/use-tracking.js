@@ -90,7 +90,7 @@ export function useManagerFleetTracking(selectedVehicleId) {
   });
 
   const auth = readStoredAuth();
-  const token = auth?.token || auth?.accessToken || null;
+  const hasToken = Boolean(auth?.token || auth?.accessToken);
   const [connected, setConnected] = useState(false);
   const [socketError, setSocketError] = useState(null);
   const [socketRecord, setSocketRecord] = useState(null);
@@ -100,13 +100,13 @@ export function useManagerFleetTracking(selectedVehicleId) {
   selectedRef.current = selectedVehicleId;
 
   useEffect(() => {
-    if (!token) {
+    if (!hasToken) {
       setConnected(false);
       setSocketError('Live stream unavailable because the session token is missing.');
       return undefined;
     }
 
-    const socket = createTrackingSocket(token);
+    const socket = createTrackingSocket();
     socketRef.current = socket;
 
     const handleConnect = () => {
@@ -153,8 +153,9 @@ export function useManagerFleetTracking(selectedVehicleId) {
       socket.disconnect();
       socketRef.current = null;
       subscribedRef.current = '';
+      setConnected(false);
     };
-  }, [token]);
+  }, [hasToken]);
 
   useEffect(() => {
     setSocketRecord(null);

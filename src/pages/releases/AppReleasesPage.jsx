@@ -135,7 +135,7 @@ export function AppReleasesPage() {
         releaseNotes: form.releaseNotes.trim(),
         mandatory: form.mandatory,
       });
-      toast('Release registered successfully');
+      toast.success('Release registered successfully');
       setForm(EMPTY_FORM);
       setFormOpen(false);
     } catch (err) {
@@ -146,9 +146,9 @@ export function AppReleasesPage() {
   const handleToggleStatus = async (release) => {
     try {
       await updateM.mutateAsync({ id: release._id, isActive: !release.isActive, app });
-      toast(`Release ${release.isActive ? 'retracted' : 'reactivated'}`);
+      toast.success(`Release ${release.isActive ? 'retracted' : 'reactivated'}`);
     } catch (err) {
-      toast(err?.message || 'Failed to update release status');
+      toast.error(err?.message || 'Failed to update release status');
     }
   };
 

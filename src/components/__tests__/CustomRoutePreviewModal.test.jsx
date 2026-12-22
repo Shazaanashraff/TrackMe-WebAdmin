@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 
 // Each Polyline renders a marker element carrying its weight and colour, so a test
 // can see what is on the map right now (not what was drawn on earlier renders).
@@ -8,11 +8,15 @@ vi.mock('react-leaflet', () => ({
   TileLayer: () => null,
   Polyline: (props) => <div data-testid="polyline" data-weight={props.weight} data-color={props.color} />,
   Marker: () => <div data-testid="marker" />,
+  useMap: () => mapMock,
 }));
 
+const mapMock = vi.hoisted(() => ({ invalidateSize: vi.fn(), fitBounds: vi.fn(), setView: vi.fn() }));
+
 vi.mock('leaflet', () => ({
-  default: { Icon: class Icon {} },
+  default: { Icon: class Icon {}, divIcon: (options) => options },
   Icon: class Icon {},
+  divIcon: (options) => options,
 }));
 
 import { CustomRoutePreviewModal } from '../CustomRoutePreviewModal';
@@ -62,6 +66,19 @@ function setup(props = {}) {
 const dialog = () => screen.getByRole('dialog');
 
 describe('CustomRoutePreviewModal', () => {
+  it('waits for the route before drawing the map, then fits the whole route', async () => {
+    setup({ route: undefined, loading: true });
+    expect(screen.queryByTestId('map-container')).toBeNull();
+    expect(screen.getByText(/loading the route/i)).toBeInTheDocument();
+  });
+
+  it('re-measures the map after the dialog opens and fits the route line', async () => {
+    setup();
+    expect(screen.getByTestId('map-container')).toBeInTheDocument();
+    await waitFor(() => expect(mapMock.fitBounds).toHaveBeenCalled());
+    expect(mapMock.invalidateSize).toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });

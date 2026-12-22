@@ -74,8 +74,9 @@ function NavItem({ item, active, collapsed, onNavigate, badge = 0 }) {
       {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
       {!collapsed && hasBadge && (
         <span
+          key={badge}
           aria-hidden="true"
-          className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold leading-none text-primary-foreground"
+          className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold leading-none text-primary-foreground animate-in zoom-in-50 duration-300 motion-reduce:animate-none"
         >
           {badge > 99 ? '99+' : badge}
         </span>

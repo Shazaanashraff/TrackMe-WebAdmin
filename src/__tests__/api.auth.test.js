@@ -99,6 +99,28 @@ describe('api.js request layer', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['a revoked session', { code: 'SESSION_REVOKED', message: 'Session ended. Please sign in again.' }],
+    ['a deleted account', { message: 'User not found' }],
+  ])('sends the manager back to sign-in after %s, whatever the message says', async (_label, body) => {
+    writeStoredAuth({ token: 'old-token', refreshToken: 'dead-refresh', user: { role: 'admin' } }, true);
+    global.fetch
+      .mockResolvedValueOnce(jsonResponse(body, 401))
+      .mockResolvedValueOnce(jsonResponse({ message: 'Refresh token expired' }, 401));
+
+    await expect(adminApi.getManagers()).rejects.toThrow(body.message);
+
+    expect(readStoredAuth()).toBeNull();
+    expect(locationAssignSpy).toHaveBeenCalledWith('/login?reason=session_expired');
+  });
+
+  it('does not treat a wrong password at sign-in as a session to end', async () => {
+    global.fetch.mockResolvedValueOnce(jsonResponse({ message: 'Invalid email or password' }, 401));
+
+    await expect(adminApi.login('a@b.c', 'nope')).rejects.toThrow('Invalid email or password');
+    expect(locationAssignSpy).not.toHaveBeenCalled();
+  });
+
   it('when the refresh call itself fails, surfaces the ORIGINAL request error and clears the stored session', async () => {
     writeStoredAuth({ token: 'expired-token', refreshToken: 'dead-refresh', user: { role: 'admin' } }, true);
 
